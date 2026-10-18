@@ -26,7 +26,7 @@ const patterns: Grid[] = [
 
 
 function supportedGrid(value: string): Grid | null {
-  const normalized = value.trim().replace(/×/g, 'x').toLowerCase()
+  const normalized = value.trim().replace(/×/g, 'x').replace(/\s+/g, '').toLowerCase()
   return patterns.find(
     item => item.toLowerCase() === normalized
   ) ?? null
@@ -42,7 +42,7 @@ export default function PhotographicDoubleHungWindow({
   type ExteriorFinish = 'White' | 'Black' | 'Bronze'
 
   const [grids, setGrids] = useState(initial.grids || 'No')
-  const [gridPattern, setGridPattern] = useState(initial.gridPattern || '2x2')
+  const [gridPattern, setGridPattern] = useState(supportedGrid(initial.gridPattern || '2x2') ?? initial.gridPattern ?? '2x2')
   const [view, setView] = useState<DisplayView>('Interior')
   const [finish, setFinish] = useState<ExteriorFinish>(
     (initial.exteriorColor ?? initial.color) === 'Black' ? 'Black'
@@ -208,7 +208,7 @@ export default function PhotographicDoubleHungWindow({
             interiorColor,
             exteriorColor,
             grids,
-            gridPattern,
+            gridPattern: supportedGrid(gridPattern) ?? gridPattern,
           })}
           className="w-full rounded-xl bg-[#8E7854] px-5 py-3 font-semibold text-white hover:bg-[#756344]"
         >
