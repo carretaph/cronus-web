@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900" viewBox="0 0 900 900">
+  <defs>
+    <linearGradient id="wall" x2="0" y2="1">
+      <stop stop-color="#f5eee4"/>
+      <stop offset="1" stop-color="#d7c8b6"/>
+    </linearGradient>
+    <linearGradient id="floor" x2="0" y2="1">
+      <stop stop-color="#b89b7a"/>
+      <stop offset="1" stop-color="#80634b"/>
+    </linearGradient>
+  </defs>
+  <rect width="900" height="900" fill="url(#wall)"/>
+  <path d="M0 610H900V900H0Z" fill="url(#floor)"/>
+  <path d="M0 610H900" stroke="#fff8ef" stroke-width="22"/>
+  <rect x="110" y="130" width="270" height="330" rx="8" fill="#d4c6b4"/>
+  <rect x="130" y="150" width="230" height="290" fill="#b6c8ca"/>
+  <path d="M245 150V440M130 295H360" stroke="#f7f4ed" stroke-width="14"/>
+  <rect x="470" y="490" width="340" height="170" rx="38" fill="#b9a58c"/>
+  <rect x="490" y="450" width="300" height="105" rx="36" fill="#d9c6ad"/>
+  <rect x="490" y="625" width="28" height="75" fill="#6f5544"/>
+  <rect x="760" y="625" width="28" height="75" fill="#6f5544"/>
+  <rect x="55" y="500" width="45" height="140" fill="#80694e"/>
+  <path d="M75 510Q-40 390 65 270Q155 340 75 510Z" fill="#648168"/>
+  <path d="M75 500Q190 380 165 280Q65 350 75 500Z" fill="#789476"/>
+  <rect x="0" y="0" width="900" height="900" fill="#ffffff" opacity=".06"/>
+</svg>

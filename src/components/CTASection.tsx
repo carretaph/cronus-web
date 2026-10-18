@@ -29,7 +29,7 @@ function CTASection() {
         </p>
 
         <a
-          href="mailto:info@cronuswindows.com"
+          href="mailto:Customers@storywindows.com"
           className="
             mt-10
             inline-flex

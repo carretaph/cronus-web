@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ChangeEvent, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import PhotographicSlidingGlassDoor from '../components/PhotographicSlidingGlassDoor'
+import PhotographicSingleHungWindow from '../components/PhotographicSingleHungWindow'
+import PhotographicDoubleHungWindow from '../components/PhotographicDoubleHungWindow' // DOUBLE_HUNG_PHOTO_PREVIEW_V2
+import SlidingDoorThumbnail from '../components/SlidingDoorThumbnail'
+import DualHungThumbnail from '../components/DualHungThumbnail' // DOUBLE_HUNG_DYNAMIC_V3
 
 import doubleHungHouseImage from '../assets/windows/double-hung-house.png'
 import doubleHungMulled2Image from '../assets/windows/double-hung-2units.png'
@@ -116,6 +121,8 @@ type OpeningProduct = {
   width: string
   height: string
   color: ColorOption
+  interiorColor?: ColorOption
+  exteriorColor?: ColorOption
   glassType: GlassType
   tinted: YesNoOption
   privacyGlass: YesNoOption
@@ -129,6 +136,10 @@ type OpeningProduct = {
   handleSet: string
   lockset: string
   hardwareFinish: HardwareFinish
+  openingDirection?: string
+  pgtDoorSeries?: string
+  hardwareStyle?: string
+  trackSystem?: number
   installation: string
   notes: string
 }
@@ -189,7 +200,20 @@ const productConfigurationOptions: Partial<
     '2 Panels',
     '3 Panels',
     '4 Panels',
-  ],
+    'XO',
+      'OX',
+      'XX',
+      'OXO',
+      'XOO',
+      'OOX',
+      'XXO',
+      'OXX',
+      'XXX',
+      'OXXO',
+      'XXXX',
+      'OXXX',
+      'XXXO',
+    ],
   'French Door': [
     '1 Panel',
     '2 Panels',
@@ -200,6 +224,93 @@ const productConfigurationOptions: Partial<
     '1 Panel + 1 Sidelight',
     '1 Panel + 2 Sidelights',
   ],
+}
+
+const doubleHungImageFiles = import.meta.glob(
+  '../assets/windows/double-hung*.png',
+  {
+    eager: true,
+    query: '?url',
+    import: 'default',
+  },
+) as Record<string, string>
+
+function getDoubleHungImage(
+  products: OpeningProduct[],
+  unitCount: number,
+): string | null {
+  if (
+    products.length === 0 ||
+    !products.every(
+      (product) => product.productCategory === 'Double Hung',
+    )
+  ) {
+    return null
+  }
+
+  const first = products[0]
+
+  if (
+    !products.every(
+      (product) =>
+        product.color === first.color &&
+        product.grids === first.grids &&
+        (
+          product.grids !== 'Yes' ||
+          product.gridPattern === first.gridPattern
+        ),
+    )
+  ) {
+    return null
+  }
+
+  if (first.color !== 'White' && first.color !== 'Black') {
+    return null
+  }
+
+  const pattern =
+    first.grids === 'Yes'
+      ? first.gridPattern.replace(/\s+/g, '').toLowerCase()
+      : ''
+
+  if (
+    first.grids === 'Yes' &&
+    !['2x2', '2x3', '3x2', '3x3'].includes(pattern)
+  ) {
+    return null
+  }
+
+  const prefix =
+    unitCount === 2
+      ? 'double-hung-2units'
+      : unitCount === 3
+        ? 'double-hung-3units'
+        : 'double-hung'
+
+  const suffix = [
+    first.color.toLowerCase(),
+    pattern,
+  ].filter(Boolean).join('-')
+
+  const filename = `${prefix}-${suffix}.png`
+  const assetPath = `../assets/windows/${filename}`
+
+  const colorFallback =
+    first.color === 'White'
+      ? unitCount === 2
+        ? doubleHungMulled2Image
+        : unitCount === 3
+          ? doubleHungMulled3Image
+          : doubleHungHouseImage
+      : doubleHungImageFiles[
+          `../assets/windows/${prefix}-black.png`
+        ]
+
+  return (
+    doubleHungImageFiles[assetPath] ??
+    colorFallback ??
+    null
+  )
 }
 
 const productImages: Record<ProductCategory, string> = {
@@ -242,6 +353,13 @@ function getProductImage(product: OpeningProduct) {
     return (
       specialtyProductImages[product.configuration] ??
       specialtyHouseImage
+    )
+  }
+
+  if (product.productCategory === 'Double Hung') {
+    return (
+      getDoubleHungImage([product], 1) ??
+      productImages[product.productCategory]
     )
   }
 
@@ -1066,11 +1184,17 @@ export default function OpeningManager({
         firstProduct.productCategory === 'Sliding Window'
 
       if (isHung && opening.unitCount === 2) {
-        return doubleHungMulled2Image
+        return (
+          getDoubleHungImage(opening.products, 2) ??
+          doubleHungMulled2Image
+        )
       }
 
       if (isHung && opening.unitCount === 3) {
-        return doubleHungMulled3Image
+        return (
+          getDoubleHungImage(opening.products, 3) ??
+          doubleHungMulled3Image
+        )
       }
 
       if (isSliding && opening.unitCount === 2) {
@@ -1213,8 +1337,8 @@ export default function OpeningManager({
           />
         </div>
 
-        <div className="mt-7 grid gap-7 xl:grid-cols-[0.6fr_1.4fr]">
-          <section className="h-fit rounded-[24px] border border-[#E8E5DE] bg-white p-6 sm:p-8 xl:sticky xl:top-6">
+        <div className="mt-7 grid grid-cols-1 gap-7">
+          <section className="w-full rounded-[24px] border border-[#E8E5DE] bg-white p-6 sm:p-8">
             <p className="text-xs font-medium uppercase tracking-[0.2em] text-[#B59A68]">
               New opening
             </p>
@@ -1228,7 +1352,7 @@ export default function OpeningManager({
               selected floor and project sequence.
             </p>
 
-            <div className="mt-7 grid gap-5 sm:grid-cols-2">
+            <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               <div>
                 <label
                   htmlFor="opening-floor"
@@ -1463,11 +1587,31 @@ export default function OpeningManager({
                             >
                               <div className="grid gap-4 p-5 lg:grid-cols-[auto_auto_1.35fr_1fr_auto] lg:items-center">
                                 <div className="h-16 w-20 overflow-hidden rounded-xl border border-[#E4E0D7] bg-[#F7F7F5]">
-                                  <img
-                                    src={getOpeningImage(opening)}
-                                    alt={`${opening.products[0]?.productCategory ?? 'Window'} preview`}
-                                    className="h-full w-full object-cover"
-                                  />
+                                  {/* OPENING_DYNAMIC_SGD_THUMBNAIL_V1 */}
+                                    {opening.products.length === 1 &&
+                                    opening.products[0]?.productCategory === 'Sliding Glass Door' ? (
+                                      <SlidingDoorThumbnail
+                                        configuration={opening.products[0].configuration}
+                                        color={opening.products[0].color}
+                                        grids={opening.products[0].grids}
+                                        gridPattern={opening.products[0].gridPattern}
+                                        width={opening.products[0].width}
+                                        height={opening.products[0].height}
+                                      
+                hardwareStyle={opening.products[0].hardwareStyle || opening.products[0].handleSet || 'Raised'}
+                hardwareFinish={opening.products[0].hardwareFinish || 'Satin Nickel'}
+              
+                openingDirection={opening.products[0].openingDirection || 'Slide Right'}
+              />
+                                    ) : opening.products.length === 1 && (opening.products[0]?.productCategory === 'Double Hung' || opening.products[0]?.productCategory === 'Single Hung') && !opening.isMulled ? (
+<DualHungThumbnail color={opening.products[0].color} interiorColor={opening.products[0].interiorColor} exteriorColor={opening.products[0].exteriorColor} grids={opening.products[0].grids} gridPattern={opening.products[0].gridPattern} width={opening.products[0].width} height={opening.products[0].height} />
+) : (
+<img
+                                        src={getOpeningImage(opening)}
+                                        alt={`${opening.products[0]?.productCategory ?? 'Window'} preview`}
+                                        className="h-full w-full object-cover"
+                                      />
+                                    )}
                                 </div>
 
                                 <button
@@ -2083,6 +2227,7 @@ function ProductEditor({
   pricingProducts,
   onChange,
 }: ProductEditorProps) {
+  const [previewOpen, setPreviewOpen] = useState(false)
   const windowProduct = isWindowProduct(
     product.productCategory,
   )
@@ -2151,15 +2296,34 @@ function ProductEditor({
   )
 
   return (
+    <>
     <div className="rounded-2xl border border-[#E4E0D7] bg-white p-5">
       <div className="flex flex-col justify-between gap-4 border-b border-[#EEEAE2] pb-4 sm:flex-row sm:items-center">
         <div className="flex items-center gap-4">
           <div className="h-20 w-24 overflow-hidden rounded-xl border border-[#E4E0D7] bg-[#F7F7F5]">
-            <img
-              src={getProductImage(product)}
-              alt={`${product.productCategory} preview`}
-              className="h-full w-full object-cover"
-            />
+            {product.productCategory === 'Sliding Glass Door' ? (
+              <SlidingDoorThumbnail
+                configuration={product.configuration}
+                color={product.color}
+                grids={product.grids}
+                gridPattern={product.gridPattern}
+                width={product.width}
+                height={product.height}
+              
+                hardwareStyle={product.hardwareStyle || product.handleSet || 'Raised'}
+                hardwareFinish={product.hardwareFinish || 'Satin Nickel'}
+              
+                openingDirection={product.openingDirection || 'Slide Right'}
+              />
+            ) : (product.productCategory === 'Double Hung' || product.productCategory === 'Single Hung') ? (
+<DualHungThumbnail color={product.color} interiorColor={product.interiorColor} exteriorColor={product.exteriorColor} grids={product.grids} gridPattern={product.gridPattern} width={product.width} height={product.height} />
+) : (
+<img
+                src={getProductImage(product)}
+                alt={`${product.productCategory} preview`}
+                className="h-full w-full object-cover"
+              />
+            )}
           </div>
 
           <div>
@@ -2169,7 +2333,45 @@ function ProductEditor({
 
             <p className="mt-1 text-xs text-[#999999]">
               {product.position}
-            </p>
+              </p>
+              
+                {(
+                  product.productCategory === 'Double Hung' ||
+                  product.productCategory === 'Single Hung'
+                ) && (
+                  <button
+                    type="button"
+                    onClick={() => setPreviewOpen(true)}
+                    className="mt-3 rounded-lg bg-[#8E7854] px-4 py-2 text-sm font-semibold text-white hover:bg-[#756344]"
+                  >
+                    Preview Window
+                  </button>
+                )}
+{product.productCategory === 'Sliding Glass Door' && (
+                <button
+                  type="button"
+                  onClick={() => setPreviewOpen(true)}
+                  className="mt-3 rounded-lg bg-[#8E7854] px-4 py-2 text-sm font-semibold text-white hover:bg-[#756344]"
+                >
+                  Preview Door
+                </button>
+              )}
+              {product.productCategory === 'Sliding Glass Door' && (
+                <div className="mt-2 text-xs leading-5 text-[#777777]">
+                  {product.openingDirection && (
+                    <div>Opening: {product.openingDirection}</div>
+                  )}
+                  {product.pgtDoorSeries && (
+                    <div>PGT Series: {product.pgtDoorSeries === 'ns' ? 'NS' : 'Standard'}</div>
+                  )}
+                  {product.hardwareStyle && (
+                    <div>Handle: {product.hardwareStyle}</div>
+                  )}
+                  {product.trackSystem && (
+                    <div>Tracks: {product.trackSystem}</div>
+                  )}
+                </div>
+              )}
           </div>
         </div>
 
@@ -2500,19 +2702,60 @@ function ProductEditor({
           title="Appearance"
           description="Choose colors, grids and window screen options."
         >
-          <SelectField
-            label="Color"
-            value={product.color}
-            options={colorOptions}
-            onChange={(value) =>
-              onChange(
-                openingId,
-                product.id,
-                'color',
-                value as ColorOption,
-              )
-            }
-          />
+          {(
+            product.productCategory === 'Single Hung' ||
+            product.productCategory === 'Double Hung'
+          ) ? (
+            <>
+              <SelectField
+                label="Interior Color"
+                value={product.interiorColor ?? 'White'}
+                options={['White', 'Black', 'Bronze']}
+                onChange={(value) =>
+                  onChange(
+                    openingId,
+                    product.id,
+                    'interiorColor',
+                    value as ColorOption,
+                  )
+                }
+              />
+
+              <SelectField
+                label="Exterior Color"
+                value={product.exteriorColor ?? product.color}
+                options={['White', 'Black', 'Bronze']}
+                onChange={(value) => {
+                  onChange(
+                    openingId,
+                    product.id,
+                    'exteriorColor',
+                    value as ColorOption,
+                  )
+                  onChange(
+                    openingId,
+                    product.id,
+                    'color',
+                    value as ColorOption,
+                  )
+                }}
+              />
+            </>
+          ) : (
+            <SelectField
+              label="Color"
+              value={product.color}
+              options={colorOptions}
+              onChange={(value) =>
+                onChange(
+                  openingId,
+                  product.id,
+                  'color',
+                  value as ColorOption,
+                )
+              }
+            />
+          )}
 
           <OptionCard
             title="Include grids"
@@ -2535,6 +2778,7 @@ function ProductEditor({
               options={[
                 '2 x 2',
                 '2 x 3',
+                '3 x 2',
                 '3 x 3',
                 'Match Existing',
                 'Custom',
@@ -2567,7 +2811,65 @@ function ProductEditor({
           )}
         </EditorSection>
 
-        {!windowProduct && (
+          {product.productCategory === 'Sliding Glass Door' && (
+            <EditorSection
+              number="5"
+              title="Sliding Door Specifications"
+              description="Technical specifications synchronized with the photographic preview."
+            >
+              <div className="col-span-full grid w-full min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
+                <div className="min-w-0 w-full rounded-xl border border-[#E4E0D7] bg-white p-4">
+                  <p className="text-xs text-[#999999]">Configuration</p>
+                  <p className="mt-1 break-words font-medium">{product.configuration}</p>
+                </div>
+
+                <div className="min-w-0 w-full rounded-xl border border-[#E4E0D7] bg-white p-4">
+                  <p className="text-xs text-[#999999]">Opening Direction</p>
+                  <p className="mt-1 break-words font-medium">
+                    {product.openingDirection || 'Not selected'}
+                  </p>
+                </div>
+
+                <div className="min-w-0 w-full rounded-xl border border-[#E4E0D7] bg-white p-4">
+                  <p className="text-xs text-[#999999]">Track System</p>
+                  <p className="mt-1 break-words font-medium">
+                    {product.trackSystem ? `${product.trackSystem} Tracks` : 'Not selected'}
+                  </p>
+                </div>
+
+                <div className="min-w-0 w-full rounded-xl border border-[#E4E0D7] bg-white p-4">
+                  <p className="text-xs text-[#999999]">PGT Door Series</p>
+                  <p className="mt-1 break-words font-medium">
+                    {product.pgtDoorSeries === 'ns'
+                      ? 'SGD5570NS / SGD5470NS'
+                      : product.pgtDoorSeries === 'standard'
+                        ? 'SGD5570 / SGD5470'
+                        : 'Not selected'}
+                  </p>
+                </div>
+
+                <div className="min-w-0 w-full rounded-xl border border-[#E4E0D7] bg-white p-4">
+                  <p className="text-xs text-[#999999]">Handle Style</p>
+                  <p className="mt-1 break-words font-medium">
+                    {product.hardwareStyle || product.handleSet || 'Not selected'}
+                  </p>
+                </div>
+
+                <div className="min-w-0 w-full rounded-xl border border-[#E4E0D7] bg-white p-4">
+                  <p className="text-xs text-[#999999]">Hardware Finish</p>
+                  <p className="mt-1 break-words font-medium">
+                    {product.hardwareFinish}
+                  </p>
+                </div>
+              </div>
+
+              <p className="col-span-full mt-2 text-xs leading-5 text-[#8E7854]">
+                To change these specifications, use Preview Door and press Save & Apply to Quote.
+              </p>
+            </EditorSection>
+          )}
+
+        {!windowProduct && product.productCategory !== 'Sliding Glass Door' && (
           <EditorSection
             number="5"
             title="Door Configuration"
@@ -2705,9 +3007,143 @@ function ProductEditor({
         </EditorSection>
       </div>
     </div>
+
+    
+      {previewOpen && (
+      product.productCategory === 'Double Hung' ||
+      product.productCategory === 'Single Hung'
+    ) && (
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Double Hung Preview"
+        >
+          <div className="max-h-[95vh] w-full max-w-6xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between gap-4">
+              <h2 className="text-xl font-semibold text-[#444444]">
+                {product.productCategory} Window Preview
+              </h2>
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(false)}
+                className="rounded-lg border px-4 py-2"
+              >
+                Close
+              </button>
+            </div>
+
+            {product.productCategory === 'Single Hung'
+              ? <PhotographicSingleHungWindow
+              initial={{
+                color: product.color,
+                interiorColor: product.interiorColor,
+                exteriorColor: product.exteriorColor,
+                grids: product.grids,
+                gridPattern: product.gridPattern,
+              }}
+              onApply={(changes) => {
+                onChange(openingId, product.id, 'color',
+                  changes.color as typeof product.color)
+                onChange(openingId, product.id, 'interiorColor',
+                  (changes.interiorColor ?? 'White') as typeof product.color)
+                onChange(openingId, product.id, 'exteriorColor',
+                  (changes.exteriorColor ?? changes.color) as typeof product.color)
+                onChange(openingId, product.id, 'grids',
+                  changes.grids as typeof product.grids)
+                onChange(openingId, product.id, 'gridPattern',
+                  changes.gridPattern)
+                setPreviewOpen(false)
+              }}
+            /> : <PhotographicDoubleHungWindow
+              initial={{
+                color: product.color,
+                interiorColor: product.interiorColor,
+                exteriorColor: product.exteriorColor,
+                grids: product.grids,
+                gridPattern: product.gridPattern,
+              }}
+              onApply={(changes) => {
+                onChange(openingId, product.id, 'color',
+                  changes.color as typeof product.color)
+                onChange(openingId, product.id, 'interiorColor',
+                  (changes.interiorColor ?? 'White') as typeof product.color)
+                onChange(openingId, product.id, 'exteriorColor',
+                  (changes.exteriorColor ?? changes.color) as typeof product.color)
+                onChange(openingId, product.id, 'grids',
+                  changes.grids as typeof product.grids)
+                onChange(openingId, product.id, 'gridPattern',
+                  changes.gridPattern)
+                setPreviewOpen(false)
+              }}
+            />}
+          </div>
+        </div>
+      )}
+
+{previewOpen && product.productCategory === 'Sliding Glass Door' && (
+      <div
+        className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Sliding Glass Door Preview"
+      >
+        <div className="max-h-[95vh] w-full max-w-6xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
+          <div className="mb-4 flex items-center justify-between gap-4">
+            <h2 className="text-xl font-semibold text-[#444444]">
+              Sliding Glass Door Preview
+            </h2>
+            <button
+              type="button"
+              onClick={() => setPreviewOpen(false)}
+              className="rounded-lg border px-4 py-2"
+            >
+              Close
+            </button>
+          </div>
+          <PhotographicSlidingGlassDoor
+            initial={{
+              configuration: product.configuration,
+              color: product.color,
+              grids: product.grids,
+              gridPattern: product.gridPattern,
+              hardwareFinish: product.hardwareFinish,
+              handleSet: product.handleSet,
+              openingDirection: product.openingDirection,
+              pgtDoorSeries: product.pgtDoorSeries,
+              hardwareStyle: product.hardwareStyle,
+              trackSystem: product.trackSystem,
+            }}
+            onApply={(changes) => {
+              if (changes.openingDirection !== undefined)
+                onChange(openingId, product.id, 'openingDirection', changes.openingDirection)
+              if (changes.pgtDoorSeries !== undefined)
+                onChange(openingId, product.id, 'pgtDoorSeries', changes.pgtDoorSeries)
+              if (changes.hardwareStyle !== undefined)
+                onChange(openingId, product.id, 'hardwareStyle', changes.hardwareStyle)
+              if (changes.trackSystem !== undefined)
+                onChange(openingId, product.id, 'trackSystem', changes.trackSystem)
+              if (changes.configuration !== undefined)
+                onChange(openingId, product.id, 'configuration', changes.configuration)
+              if (changes.color !== undefined)
+                onChange(openingId, product.id, 'color', changes.color)
+              if (changes.grids !== undefined)
+                onChange(openingId, product.id, 'grids', changes.grids)
+              if (changes.gridPattern !== undefined)
+                onChange(openingId, product.id, 'gridPattern', changes.gridPattern)
+              if (changes.hardwareFinish !== undefined)
+                onChange(openingId, product.id, 'hardwareFinish', changes.hardwareFinish)
+              if (changes.handleSet !== undefined)
+                onChange(openingId, product.id, 'handleSet', changes.handleSet)
+              setPreviewOpen(false)
+            }}
+          />
+        </div>
+      </div>
+    )}
+    </>
   )
 }
-
 type EditorSectionProps = {
   number: string
   title: string

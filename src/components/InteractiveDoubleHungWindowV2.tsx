@@ -1,0 +1,311 @@
+import { useId, useState } from 'react'
+
+type Color = 'White' | 'Beige' | 'Bronze' | 'Black'
+type Grid = 'None' | '2x2' | '2x3' | '3x2' | '3x3' | 'Prairie' | 'Double Prairie'
+type View = 'Interior' | 'Exterior' | 'Window Only'
+type Props = {
+  color?: Color
+  gridPattern?: Grid
+  units?: 1 | 2 | 3
+  view?: View
+}
+
+const finishes = {
+  White: { main: '#f4f3ee', light: '#ffffff', dark: '#aeb3b3' },
+  Beige: { main: '#c9b99b', light: '#e5d8c2', dark: '#8e806a' },
+  Bronze: { main: '#514638', light: '#756755', dark: '#29241f' },
+  Black: { main: '#25282b', light: '#50565a', dark: '#101315' },
+}
+
+export default function InteractiveDoubleHungWindowV2({
+  color = 'White',
+  gridPattern = 'None',
+  units = 1,
+  view = 'Interior',
+}: Props) {
+  const id = useId().replace(/:/g, '')
+  const [lower, setLower] = useState(0)
+  const [upper, setUpper] = useState(0)
+  const [lowerTilt, setLowerTilt] = useState(0)
+  const [upperTilt, setUpperTilt] = useState(0)
+
+  const finish = finishes[color]
+  const unitW = 172
+  const unitH = 298
+  const mullion = 12
+  const sceneW = 850
+  const sceneH = 510
+  const totalW = units * unitW + (units - 1) * mullion
+  const winX = (sceneW - totalW) / 2
+  const winY = 70
+  const photo = view === 'Exterior'
+    ? 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=1400&q=85'
+    : '/window-scenes/florida-garden.png'
+  const noWall = view === 'Window Only'
+  const isPrairie = gridPattern === 'Prairie' || gridPattern === 'Double Prairie'
+  const [cols, rows] = gridPattern === 'None' || isPrairie
+    ? [1, 1] : gridPattern.split('x').map(Number)
+
+  const tilting = lowerTilt > 0 || upperTilt > 0
+  const sliding = lower > 0 || upper > 0
+
+  const sash = (
+    x: number, y: number, w: number, h: number,
+    key: string, tilt: number
+  ) => {
+    const innerX = 6
+    const innerY = 6
+    const innerW = w - 12
+    const innerH = h - 12
+    const prairieCount = gridPattern === 'Double Prairie' ? 2 : 1
+
+    return (
+      <g key={key} transform={`translate(${x} ${y})`}>
+        <g transform={
+          tilt === 0 ? undefined : (() => {
+            const angle = tilt * Math.PI * 0.85 / 100
+            const vertical = Math.max(0.08, Math.cos(angle))
+            const projection = Math.sin(angle) * h * 0.48
+            return `translate(0 ${h + projection}) scale(1 ${vertical}) translate(0 ${-h})`
+          })()
+        }>
+          {/* Sash perimeter: visible frame with transparent center */}
+          <rect width={w} height={h}
+            fill="none"
+            stroke={finish.main}
+            strokeWidth="12" />
+          <rect x="6" y="6"
+            width={w - 12} height={h - 12}
+            fill="none"
+            stroke={finish.dark}
+            strokeWidth="1.5" />
+          <rect x={innerX} y={innerY}
+            width={innerW} height={innerH}
+            fill="none" />
+          {/* Transparent glass: scenery remains fixed behind the sash. */}
+          <rect x={innerX} y={innerY}
+            width={innerW} height={innerH}
+            fill="#ffffff" opacity=".10" />
+
+          {isPrairie && Array.from({ length: prairieCount }, (_, i) => {
+            const o = 13 + i * 13
+            return (
+              <g key={i} stroke={finish.main} strokeWidth="3">
+                <line x1={innerX + o} y1={innerY}
+                  x2={innerX + o} y2={innerY + innerH} />
+                <line x1={innerX + innerW - o} y1={innerY}
+                  x2={innerX + innerW - o} y2={innerY + innerH} />
+                <line x1={innerX} y1={innerY + o}
+                  x2={innerX + innerW} y2={innerY + o} />
+                <line x1={innerX} y1={innerY + innerH - o}
+                  x2={innerX + innerW} y2={innerY + innerH - o} />
+              </g>
+            )
+          })}
+
+          {!isPrairie && gridPattern !== 'None' && (
+            <g stroke={finish.main} strokeWidth="4">
+              {Array.from({ length: cols - 1 }, (_, i) => {
+                const gx = innerX + innerW * (i + 1) / cols
+                return <line key={`v${i}`} x1={gx} y1={innerY}
+                  x2={gx} y2={innerY + innerH} />
+              })}
+              {Array.from({ length: rows - 1 }, (_, i) => {
+                const gy = innerY + innerH * (i + 1) / rows
+                return <line key={`h${i}`} x1={innerX} y1={gy}
+                  x2={innerX + innerW} y2={gy} />
+              })}
+            </g>
+          )}
+
+          <rect x="5" y="5" width={w - 10} height={h - 10}
+            fill="none" stroke={finish.light} strokeWidth="3" />
+          <rect x="0" y="0" width={w} height="7"
+            fill={finish.light} opacity=".75" />
+          <rect x="0" y={h - 8} width={w} height="8"
+            fill={finish.dark} opacity=".6" />
+        </g>
+      </g>
+    )
+  }
+
+  const control = (
+    label: string, value: number, setter: (v: number) => void,
+    disabled: boolean
+  ) => (
+    <div style={{ marginBottom: 14 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between',
+        marginBottom: 6, fontSize: 13, fontWeight: 600 }}>
+        <span>{label}</span><span>{value}%</span>
+      </div>
+      <input type="range" min="0" max="100" value={value}
+        disabled={disabled}
+        onChange={e => setter(Number(e.target.value))}
+        style={{ width: '100%' }} />
+    </div>
+  )
+
+  const button = (label: string, action: () => void, disabled = false) => (
+    <button type="button" onClick={action} disabled={disabled}
+      style={{ padding: '9px 13px', cursor: disabled ? 'not-allowed' : 'pointer',
+        borderRadius: 6, border: '1px solid #ccc',
+        background: '#f8f8f8' }}>
+      {label}
+    </button>
+  )
+
+  return (
+    <div style={{ width: '100%' }}>
+      <svg viewBox={`0 0 ${sceneW} ${sceneH}`} width="100%"
+        style={{ display: 'block', maxWidth: 1050, margin: 'auto',
+          overflow: 'visible' }}
+        role="img"
+        aria-label={`Interactive Double Hung ${units} units`}>
+        <defs>
+          <linearGradient id={`${id}-frame`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor={finish.light} />
+            <stop offset="55%" stopColor={finish.main} />
+            <stop offset="100%" stopColor={finish.dark} />
+          </linearGradient>
+          <clipPath id={`${id}-opening`}>
+            {Array.from({ length: units }, (_, i) => (
+              <rect key={i}
+                x={winX + i * (unitW + mullion) + 7}
+                y={winY + 7} width={unitW - 14}
+                height={unitH - 14} />
+            ))}
+          </clipPath>
+        </defs>
+
+        {!noWall && (
+          <>
+            <rect width={sceneW} height={sceneH}
+              fill={view === 'Exterior' ? '#c9bca9' : '#e9e0d3'} />
+            {view === 'Interior' && (
+              <>
+                <path d="M0 455 H850" stroke="#f8f4ed"
+                  strokeWidth="14" />
+                <path d="M0 466 H850" stroke="#c5b8a6"
+                  strokeWidth="3" />
+              </>
+            )}
+          </>
+        )}
+
+        <rect x={winX - 12} y={winY - 12}
+          width={totalW + 24} height={unitH + 24}
+          fill="#111" opacity=".10" />
+        <rect x={winX - 10} y={winY - 10}
+          width={totalW + 20} height={unitH + 20}
+          fill={`url(#${id}-frame)`}
+          stroke={finish.dark} strokeWidth="2" />
+        <rect x={winX} y={winY} width={totalW} height={unitH}
+          fill={finish.dark} />
+
+        <g clipPath={`url(#${id}-opening)`}>
+          <rect x={winX} y={winY} width={totalW} height={unitH}
+            fill="#a5c6d3" />
+          {!noWall && (
+            <image href={photo} x={winX} y={winY}
+              width={totalW} height={unitH}
+              preserveAspectRatio="xMidYMid slice" />
+          )}
+        </g>
+
+        {Array.from({ length: units }, (_, i) => {
+          const x = winX + i * (unitW + mullion)
+          const sx = x + 7
+          const sashW = unitW - 14
+          const sashH = 149
+          const travel = 110
+
+          return (
+            <g key={i}>
+              <rect x={x} y={winY} width={unitW} height={unitH}
+                fill="none" stroke={`url(#${id}-frame)`}
+                strokeWidth="13" />
+
+              {/* Upper sash moves downward */}
+              {sash(sx, winY + 7 + upper * travel / 100,
+                sashW, sashH, `upper-${i}`, upperTilt)}
+
+              {/* Lower sash moves upward */}
+              {sash(sx, winY + 142 - lower * travel / 100,
+                sashW, sashH, `lower-${i}`, lowerTilt)}
+
+              <rect x={x + 5} y={winY + 143}
+                width={unitW - 10} height="8"
+                fill={`url(#${id}-frame)`}
+                stroke={finish.dark} strokeWidth="1" />
+            </g>
+          )
+        })}
+
+        {Array.from({ length: units - 1 }, (_, i) => (
+          <rect key={i}
+            x={winX + unitW + i * (unitW + mullion)}
+            y={winY - 2} width={mullion}
+            height={unitH + 4}
+            fill={`url(#${id}-frame)`}
+            stroke={finish.dark} />
+        ))}
+
+        <rect x={winX - 23} y={winY + unitH + 11}
+          width={totalW + 46} height="12" rx="2"
+          fill={`url(#${id}-frame)`}
+          stroke={finish.dark} />
+
+        <text x="425" y="480" textAnchor="middle"
+          fontSize="15" fill="#514a43">
+          {view === 'Interior' ? 'INTERIOR VIEW'
+            : view === 'Exterior' ? 'EXTERIOR VIEW' : 'WINDOW ONLY'}
+        </text>
+      </svg>
+
+      <div style={{ maxWidth: 650, margin: 'auto',
+        padding: 20, background: '#fff',
+        border: '1px solid #ddd', borderRadius: 10 }}>
+        <div style={{ fontWeight: 700, marginBottom: 14 }}>
+          Double Hung Operation
+        </div>
+
+        {control('Lower Sash — Slide Up', lower, setLower, tilting)}
+        {control('Upper Sash — Slide Down', upper, setUpper, tilting)}
+
+        <div style={{ display: 'flex', flexWrap: 'wrap',
+          gap: 8, marginBottom: 18 }}>
+          {button('Open Both', () => { setLower(100); setUpper(100) }, tilting)}
+          {button('Close Both', () => { setLower(0); setUpper(0) }, tilting)}
+        </div>
+
+        <div style={{ borderTop: '1px solid #ddd',
+          paddingTop: 16, fontWeight: 700, marginBottom: 12 }}>
+          Tilt-In — Glass Cleaning
+        </div>
+
+        {view === 'Interior' ? (
+          <>
+            {control('Lower Sash — Tilt In', lowerTilt,
+              setLowerTilt, sliding)}
+            {control('Upper Sash — Tilt In', upperTilt,
+              setUpperTilt, sliding)}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {button('Tilt Both', () => {
+                setLowerTilt(100)
+                setUpperTilt(100)
+              }, sliding)}
+              {button('Reset Tilt', () => {
+                setUpperTilt(0)
+                setLowerTilt(0)
+              })}
+            </div>
+          </>
+        ) : (
+          <div style={{ fontSize: 13, color: '#666' }}>
+            Tilt-In controls are available in Interior View.
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
