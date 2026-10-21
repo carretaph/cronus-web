@@ -9,6 +9,9 @@ type Props = {
   gridPattern?: Grid
   units?: 1 | 2 | 3
   view?: View
+  showControls?: boolean
+  leftOpening?: number
+  rightOpening?: number
 }
 
 const finishes = {
@@ -23,20 +26,25 @@ export default function InteractiveSlidingWindow({
   gridPattern = 'None',
   units = 1,
   view = 'Interior',
+  showControls = true,
+  leftOpening: controlledLeftOpening,
+  rightOpening: controlledRightOpening,
 }: Props) {
   const [leftOpening, setLeftOpening] = useState(0)
   const [rightOpening, setRightOpening] = useState(0)
   const id = useId().replace(/:/g, '')
+  const displayedLeftOpening = controlledLeftOpening ?? leftOpening
+  const displayedRightOpening = controlledRightOpening ?? rightOpening
   const finish = finishes[color]
 
-  const sceneW = 850
-  const sceneH = 510
+  const sceneW = 550
+  const sceneH = 420
   const unitW = 220
   const unitH = 205
   const mullion = 12
   const totalW = units * unitW + (units - 1) * mullion
   const winX = (sceneW - totalW) / 2
-  const winY = 125
+  const winY = 100
   const noWall = view === 'Window Only'
   const wall = view === 'Exterior' ? '#c9bca9' : '#e9e0d3'
 
@@ -49,8 +57,8 @@ export default function InteractiveSlidingWindow({
     ? [1, 1]
     : gridPattern.split('x').map(Number)
 
-  const leftTravel = 97 * leftOpening / 100
-  const rightTravel = 97 * rightOpening / 100
+  const leftTravel = 97 * displayedLeftOpening / 100
+  const rightTravel = 97 * displayedRightOpening / 100
 
   const drawGrids = (x: number, y: number, w: number, h: number) => {
     if (gridPattern === 'None') return null
@@ -128,8 +136,8 @@ export default function InteractiveSlidingWindow({
             )}
             {view === 'Interior' && (
               <>
-                <path d="M0 455 H850" stroke="#f8f4ed" strokeWidth="14" />
-                <path d="M0 466 H850" stroke="#c5b8a6" strokeWidth="3" />
+                <path d="M0 365 H550" stroke="#f8f4ed" strokeWidth="14" />
+                <path d="M0 376 H550" stroke="#c5b8a6" strokeWidth="3" />
               </>
             )}
           </>
@@ -247,14 +255,14 @@ export default function InteractiveSlidingWindow({
           />
         )}
 
-        <text x={sceneW / 2} y="492"
+        <text x={sceneW / 2} y="400"
           textAnchor="middle" fontSize="15" fill="#514b44">
           {view === 'Interior' ? 'INTERIOR VIEW'
             : view === 'Exterior' ? 'EXTERIOR VIEW' : 'WINDOW ONLY'}
         </text>
       </svg>
 
-      <div style={{
+      {showControls && <div style={{
         maxWidth: 650,
         margin: '0 auto 20px',
         padding: 20,
@@ -312,7 +320,7 @@ export default function InteractiveSlidingWindow({
             Open Both
           </button>
         </div>
-      </div>
+      </div>}
     </div>
   )
 }

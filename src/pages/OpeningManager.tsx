@@ -1,10 +1,24 @@
+// CRONUS_SH_REMOVE_OLD_PREVIEW_V1
+// CRONUS_SH_PRICE_ENGINE_V2
+// CRONUS_SH_PRICE_ENGINE_V1
+// CRONUS_SH_DESIGNER_MATCH_DH_V1
+import MulledDoubleHungPreview from '../components/MulledDoubleHungPreview'
+import MulledSingleHungPreview from '../components/MulledSingleHungPreview'
+import MulledCasementPreview from '../components/MulledCasementPreview'
 import { useEffect, useMemo, useState } from 'react'
-import type { ChangeEvent, ReactNode } from 'react'
+import type { ChangeEvent } from 'react'
 import { Link } from 'react-router-dom'
 import PhotographicSlidingGlassDoor from '../components/PhotographicSlidingGlassDoor'
 import PhotographicSingleHungWindow from '../components/PhotographicSingleHungWindow'
+import PhotographicHorizontalSliderWindow from '../components/PhotographicHorizontalSliderWindow'
+import CasementThumbnail from '../components/CasementThumbnail'
+import TripleGliderThumbnail from '../components/TripleGliderThumbnail'
+import PhotographicTripleGliderWindow from '../components/PhotographicTripleGliderWindow'
+import CasementQuotePreview from '../components/CasementQuotePreview'
 import PhotographicDoubleHungWindow from '../components/PhotographicDoubleHungWindow' // DOUBLE_HUNG_PHOTO_PREVIEW_V2
 import SlidingDoorThumbnail from '../components/SlidingDoorThumbnail'
+import HorizontalSliderThumbnail from '../components/HorizontalSliderThumbnail'
+import MulledWindowThumbnail from '../components/MulledWindowThumbnail'
 import DualHungThumbnail from '../components/DualHungThumbnail' // DOUBLE_HUNG_DYNAMIC_V3
 
 import doubleHungHouseImage from '../assets/windows/double-hung-house.png'
@@ -108,6 +122,8 @@ type HardwareFinish =
   | 'Custom'
 
 type OpeningProduct = {
+  productLine?: string
+  catalogProductId?: string
   id: string
   label: string
   position: string
@@ -142,6 +158,10 @@ type OpeningProduct = {
   trackSystem?: number
   installation: string
   notes: string
+  privacyGlassPattern?: string
+  glassConstruction?: string
+  gasFill?: string
+  lowECoating?: string
 }
 
 export type Opening = {
@@ -196,6 +216,14 @@ type NewOpeningForm = {
 const productConfigurationOptions: Partial<
   Record<ProductCategory, string[]>
 > = {
+  'Sliding Window': [
+    'Standard',
+    'XO',
+    'OX',
+    'XOX 1:1:1',
+    'XOX 1:2:1',
+  ],
+  Casement: ['Left Hinge', 'Right Hinge'],
   'Sliding Glass Door': [
     '2 Panels',
     '3 Panels',
@@ -379,52 +407,11 @@ const locationOptions = [
   'Other',
 ]
 
-const glassOptions: GlassType[] = [
-  'Clear',
-  'Low-E',
-  'Tinted',
-  'Laminated',
-  'Other',
-]
 
-const colorOptions: ColorOption[] = [
-  'White',
-  'Bronze',
-  'Black',
-  'Almond',
-  'Custom',
-]
 
-const swingDirectionOptions: SwingDirection[] = [
-  'In Swing',
-  'Out Swing',
-  'Not Applicable',
-]
 
-const doorHandingOptions: DoorHanding[] = [
-  'Left Hand',
-  'Right Hand',
-  'Left Hand Reverse',
-  'Right Hand Reverse',
-  'Not Applicable',
-]
 
-const sillOptions: SillOption[] = [
-  'Standard',
-  'Low Profile',
-  'ADA',
-  'Bronze',
-  'Custom',
-]
 
-const hardwareFinishOptions: HardwareFinish[] = [
-  'White',
-  'Black',
-  'Bronze',
-  'Satin Nickel',
-  'Oil-Rubbed Bronze',
-  'Custom',
-]
 
 const doorProductCategories: ProductCategory[] = [
   'Sliding Glass Door',
@@ -708,15 +695,6 @@ export default function OpeningManager({
     0,
   )
 
-  function updateForm<Field extends keyof NewOpeningForm>(
-    field: Field,
-    value: NewOpeningForm[Field],
-  ) {
-    setForm((currentForm) => ({
-      ...currentForm,
-      [field]: value,
-    }))
-  }
 
   function getNextSequence() {
     if (openings.length === 0) {
@@ -906,6 +884,50 @@ export default function OpeningManager({
     if (selectedOpeningId === openingId) {
       setSelectedOpeningId(null)
     }
+  }
+
+
+  function updateOpeningFloor(openingId: string, floor: number) {
+    setOpenings((currentOpenings) => {
+      const target = currentOpenings.find(
+        opening => opening.id === openingId
+      )
+
+      if (!target || target.floor === floor) {
+        return currentOpenings
+      }
+
+      const nextNumber = String(floor * 100 + target.sequence)
+
+      if (currentOpenings.some(
+        opening =>
+          opening.id !== openingId &&
+          opening.openingNumber === nextNumber
+      )) {
+        window.alert(
+          `Opening ${nextNumber} already exists. Choose another floor.`
+        )
+        return currentOpenings
+      }
+
+      return currentOpenings.map(opening => {
+        if (opening.id !== openingId) {
+          return opening
+        }
+
+        return {
+          ...opening,
+          floor,
+          openingNumber: nextNumber,
+          products: opening.products.map((product, index) => ({
+            ...product,
+            label: opening.isMulled
+              ? `${nextNumber}${String.fromCharCode(65 + index)}`
+              : nextNumber,
+          })),
+        }
+      })
+    })
   }
 
   function updateOpeningConfiguration(
@@ -1338,180 +1360,30 @@ export default function OpeningManager({
         </div>
 
         <div className="mt-7 grid grid-cols-1 gap-7">
-          <section className="w-full rounded-[24px] border border-[#E8E5DE] bg-white p-6 sm:p-8">
-            <p className="text-xs font-medium uppercase tracking-[0.2em] text-[#B59A68]">
-              New opening
-            </p>
 
-            <h2 className="mt-3 text-2xl font-light text-[#444444]">
-              Opening information
-            </h2>
-
-            <p className="mt-2 text-sm leading-6 text-[#999999]">
-              The number is assigned automatically using the
-              selected floor and project sequence.
-            </p>
-
-            <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {/* CRONUS_SIMPLE_ADD_OPENING_V2 */}
+          <section className="rounded-2xl border border-[#E8E5DE] bg-white px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <label
-                  htmlFor="opening-floor"
-                  className="text-sm font-medium text-[#666666]"
-                >
-                  Floor
-                </label>
-
-                <select
-                  id="opening-floor"
-                  value={form.floor}
-                  onChange={(event) =>
-                    updateForm(
-                      'floor',
-                      Number(event.target.value),
-                    )
-                  }
-                  className="mt-2 h-12 w-full rounded-xl border border-[#DEDAD1] bg-[#FAF9F6] px-4 text-sm text-[#444444] outline-none transition focus:border-[#B59A68] focus:bg-white"
-                >
-                  <option value={1}>First floor</option>
-                  <option value={2}>Second floor</option>
-                  <option value={3}>Third floor</option>
-                  <option value={4}>Fourth floor</option>
-                </select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="opening-location"
-                  className="text-sm font-medium text-[#666666]"
-                >
-                  Location
-                </label>
-
-                <select
-                  id="opening-location"
-                  value={form.location}
-                  onChange={(event) =>
-                    updateForm(
-                      'location',
-                      event.target.value,
-                    )
-                  }
-                  className="mt-2 h-12 w-full rounded-xl border border-[#DEDAD1] bg-[#FAF9F6] px-4 text-sm text-[#444444] outline-none transition focus:border-[#B59A68] focus:bg-white"
-                >
-                  {locationOptions.map((location) => (
-                    <option
-                      key={location}
-                      value={location}
-                    >
-                      {location}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="sm:col-span-2">
-                <label
-                  htmlFor="location-detail"
-                  className="text-sm font-medium text-[#666666]"
-                >
-                  Location detail
-                  <span className="ml-2 font-normal text-[#AAAAAA]">
-                    Optional
-                  </span>
-                </label>
-
-                <input
-                  id="location-detail"
-                  type="text"
-                  value={form.locationDetail}
-                  onChange={(event) =>
-                    updateForm(
-                      'locationDetail',
-                      event.target.value,
-                    )
-                  }
-                  placeholder="Example: Master bedroom, rear wall"
-                  className="mt-2 h-12 w-full rounded-xl border border-[#DEDAD1] bg-[#FAF9F6] px-4 text-sm text-[#444444] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#B59A68] focus:bg-white"
-                />
-              </div>
-            </div>
-
-            <div className="mt-6 grid gap-4">
-              <OptionCard
-                title="Mulled opening"
-                description="Two or more products joined in one opening."
-                checked={form.isMulled}
-                onChange={(checked) => {
-                  updateForm('isMulled', checked)
-                  updateForm(
-                    'unitCount',
-                    checked ? 2 : 1,
-                  )
-                }}
-              />
-
-              {form.isMulled && (
-                <div>
-                  <label
-                    htmlFor="unit-count"
-                    className="text-sm font-medium text-[#666666]"
-                  >
-                    Number of joined units
-                  </label>
-
-                  <select
-                    id="unit-count"
-                    value={form.unitCount}
-                    onChange={(event) =>
-                      updateForm(
-                        'unitCount',
-                        Number(event.target.value),
-                      )
-                    }
-                    className="mt-2 h-12 w-full rounded-xl border border-[#DEDAD1] bg-[#FAF9F6] px-4 text-sm text-[#444444] outline-none transition focus:border-[#B59A68] focus:bg-white"
-                  >
-                    <option value={2}>2 units</option>
-                    <option value={3}>3 units</option>
-                  </select>
-                </div>
-              )}
-
-              <OptionCard
-                title="Impact products"
-                description="Apply impact requirements and mullion pricing."
-                checked={form.impact}
-                onChange={(checked) =>
-                  updateForm('impact', checked)
-                }
-              />
-            </div>
-
-            {form.isMulled && form.impact && (
-              <div className="mt-5 rounded-2xl border border-[#E4D7BB] bg-[#FBF6EA] p-5">
-                <p className="text-xs font-medium uppercase tracking-[0.16em] text-[#9A8258]">
-                  Automatic mullion charge
-                </p>
-
-                <p className="mt-2 text-2xl font-light text-[#4C4539]">
-                  $
-                  {calculateMullionCharge(
-                    true,
-                    form.unitCount,
-                    true,
-                  )}
+                <h2 className="text-lg font-semibold text-[#444444]">
+                  New Opening
+                </h2>
+                <p className="mt-1 text-xs text-[#888888]">
+                  Select a product to create a new opening.
                 </p>
               </div>
-            )}
 
-            <button
-              type="button"
-              disabled={!canCreateOpening}
-              onClick={() => setIsProductSelectorOpen(true)}
-              className="mt-7 inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#222222] px-6 text-sm font-medium uppercase tracking-[0.14em] text-white transition hover:bg-[#B59A68] disabled:bg-[#D8D5CE] disabled:text-[#A8A39A]"
-            >
-              Add opening
-            </button>
+              <button
+                type="button"
+                disabled={!canCreateOpening}
+                onClick={() => setIsProductSelectorOpen(true)}
+                className="inline-flex h-10 items-center justify-center rounded-lg bg-[#222222] px-6 text-sm font-semibold text-white transition hover:bg-[#B59A68] disabled:bg-[#D8D5CE] disabled:text-[#A8A39A]"
+              >
+                + Add Opening
+              </button>
+            </div>
           </section>
+
 
           <section className="rounded-[24px] border border-[#E8E5DE] bg-white p-6 sm:p-8">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
@@ -1586,7 +1458,7 @@ export default function OpeningManager({
                               }`}
                             >
                               <div className="grid gap-4 p-5 lg:grid-cols-[auto_auto_1.35fr_1fr_auto] lg:items-center">
-                                <div className="h-16 w-20 overflow-hidden rounded-xl border border-[#E4E0D7] bg-[#F7F7F5]">
+                                <div className="h-[100px] w-[144px] overflow-hidden rounded-xl border border-[#E4E0D7] bg-[#F7F7F5]">
                                   {/* OPENING_DYNAMIC_SGD_THUMBNAIL_V1 */}
                                     {opening.products.length === 1 &&
                                     opening.products[0]?.productCategory === 'Sliding Glass Door' ? (
@@ -1597,13 +1469,68 @@ export default function OpeningManager({
                                         gridPattern={opening.products[0].gridPattern}
                                         width={opening.products[0].width}
                                         height={opening.products[0].height}
-                                      
+
                 hardwareStyle={opening.products[0].hardwareStyle || opening.products[0].handleSet || 'Raised'}
                 hardwareFinish={opening.products[0].hardwareFinish || 'Satin Nickel'}
-              
+
                 openingDirection={opening.products[0].openingDirection || 'Slide Right'}
               />
-                                    ) : opening.products.length === 1 && (opening.products[0]?.productCategory === 'Double Hung' || opening.products[0]?.productCategory === 'Single Hung') && !opening.isMulled ? (
+                                    ) : opening.isMulled &&
+                                      opening.products.length > 1 &&
+                                      opening.products.every(product =>
+                                        [
+                                          'Double Hung',
+                                          'Single Hung',
+                                          'Sliding Window',
+                                          'Casement',
+                                          'Picture Window',
+                                          'Awning',
+                                        ].includes(product.productCategory)
+                                      ) ? (
+                                        <MulledWindowThumbnail
+                                          products={opening.products}
+                                          openingNumber={opening.openingNumber}
+                                        />
+                                      ) : opening.products.length === 1 &&
+                                      opening.products[0]?.productCategory === 'Sliding Window' &&
+                                      opening.products[0]?.configuration?.startsWith('XOX') &&
+                                      !opening.isMulled ? (
+                                        <TripleGliderThumbnail
+                                          configuration={opening.products[0].configuration}
+                                          color={opening.products[0].color}
+                                          interiorColor={opening.products[0].interiorColor}
+                                          exteriorColor={opening.products[0].exteriorColor}
+                                          grids={opening.products[0].grids}
+                                          gridPattern={opening.products[0].gridPattern}
+                                          width={opening.products[0].width}
+                                          height={opening.products[0].height}
+                                        />
+                                      ) : opening.products.length === 1 &&
+                                      opening.products[0]?.productCategory === 'Sliding Window' &&
+                                      !opening.isMulled ? (
+                                        <HorizontalSliderThumbnail
+                                          color={opening.products[0].color}
+                                          interiorColor={opening.products[0].interiorColor}
+                                          exteriorColor={opening.products[0].exteriorColor}
+                                          grids={opening.products[0].grids}
+                                          gridPattern={opening.products[0].gridPattern}
+                                          width={opening.products[0].width}
+                                          height={opening.products[0].height}
+                                        />
+                                      ) : opening.products.length === 1 &&
+    opening.products[0]?.productCategory === 'Casement' &&
+    !opening.isMulled ? (
+      <CasementThumbnail
+        configuration={opening.products[0].configuration}
+        color={opening.products[0].color}
+        interiorColor={opening.products[0].interiorColor}
+        exteriorColor={opening.products[0].exteriorColor}
+        grids={opening.products[0].grids}
+        gridPattern={opening.products[0].gridPattern}
+        width={opening.products[0].width}
+        height={opening.products[0].height}
+      />
+    ) : opening.products.length === 1 && (opening.products[0]?.productCategory === 'Double Hung' || opening.products[0]?.productCategory === 'Single Hung') && !opening.isMulled ? (
 <DualHungThumbnail color={opening.products[0].color} interiorColor={opening.products[0].interiorColor} exteriorColor={opening.products[0].exteriorColor} grids={opening.products[0].grids} gridPattern={opening.products[0].gridPattern} width={opening.products[0].width} height={opening.products[0].height} />
 ) : (
 <img
@@ -1700,6 +1627,75 @@ export default function OpeningManager({
                                 </div>
 
                                 <div className="flex flex-wrap gap-2 lg:justify-end">
+
+
+          {/* CRONUS_DH_SINGLE_UNIFIED_V1 */}
+          {!opening.isMulled &&
+            opening.products.length === 1 &&
+            ['Double Hung', 'Single Hung'].includes(opening.products[0]?.productCategory || '') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedOpeningId(opening.id)
+                  requestAnimationFrame(() => {
+                    const target = document.querySelector(
+                      `[data-dh-mulled-preview="${opening.id}"]`
+                    ) as HTMLButtonElement | null
+                    target?.click()
+                  })
+                }}
+                className="rounded-lg bg-[#8E7854] px-3 py-2 text-xs font-semibold text-white hover:bg-[#756344]"
+              >
+                {opening.products[0]?.productCategory} Designer
+              </button>
+            )}
+
+{/* CRONUS_DH_OPENING_HEADER_V3 */}
+          {opening.isMulled &&
+            (opening.products.length === 2 || opening.products.length === 3) &&
+            opening.products.every(
+              p => ['Double Hung', 'Single Hung'].includes(p.productCategory)
+            ) &&
+            opening.products.every(p => p.productCategory === opening.products[0].productCategory) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedOpeningId(opening.id)
+                  requestAnimationFrame(() => {
+                    const target = document.querySelector(
+                      `[data-dh-mulled-preview="${opening.id}"]`
+                    ) as HTMLButtonElement | null
+                    target?.click()
+                  })
+                }}
+                className="rounded-lg bg-[#8E7854] px-3 py-2 text-xs font-semibold text-white hover:bg-[#756344]"
+              >
+                Mulled {opening.products.length === 3 ? 'A+B+C' : 'A+B'} Designer
+              </button>
+            )}
+
+        {opening.isMulled &&
+          opening.products.length >= 2 &&
+          opening.products.length <= 3 &&
+          opening.products.every(p => p.productCategory === 'Casement') && (
+          <button
+      type="button"
+      onClick={() => {
+        setSelectedOpeningId(opening.id)
+        requestAnimationFrame(() => {
+          const target = document.querySelector(
+            `[data-mulled-preview="${opening.id}"]`
+          ) as HTMLButtonElement | null
+          target?.click()
+        })
+      }}
+      className="rounded-lg border border-[#8E7854] bg-[#F4EFE4] px-3 py-2 text-xs font-semibold text-[#8E7854] hover:bg-[#EAE0CA]"
+    >
+      Mulled Designer ({opening.products.length} units)
+    </button>
+
+        )}
+
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -1742,18 +1738,43 @@ export default function OpeningManager({
 
                               {isSelected && (
                                 <div className="border-t border-[#E8E2D8] bg-white p-5 sm:p-6">
-                                  <div className="mb-6 rounded-2xl border border-[#E4E0D7] bg-[#FAF9F6] p-5">
+                                  {/* CRONUS_COMPACT_OPENING_SETTINGS_V1 */}
+<div className="mb-3 rounded-xl border border-[#E4E0D7] bg-[#FAF9F6] px-4 py-3">
                                     <div>
                                       <p className="text-xs font-medium uppercase tracking-[0.16em] text-[#B59A68]">
                                         Opening settings
                                       </p>
 
-                                      <p className="mt-2 text-sm leading-6 text-[#888888]">
-                                        Change the location, impact status, or mulled configuration for this opening.
-                                      </p>
+
                                     </div>
 
-                                    <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                                    <div className="mt-2 grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(120px,0.7fr)_minmax(150px,1fr)_minmax(200px,1.4fr)]">
+                                        {/* CRONUS_OPENING_FLOOR_V1 */}
+                                        <div className="min-w-0">
+                                          <label
+                                            htmlFor={`edit-floor-${opening.id}`}
+                                            className="text-sm font-medium text-[#666666]"
+                                          >
+                                            Floor
+                                          </label>
+                                          <select
+                                            id={`edit-floor-${opening.id}`}
+                                            value={opening.floor}
+                                            onChange={(event) =>
+                                              updateOpeningFloor(
+                                                opening.id,
+                                                Number(event.target.value),
+                                              )
+                                            }
+                                            className="mt-1 h-9 w-full rounded-lg border border-[#DEDAD1] bg-white px-3 text-sm text-[#444444] outline-none transition focus:border-[#B59A68]"
+                                          >
+                                            <option value={1}>First floor</option>
+                                            <option value={2}>Second floor</option>
+                                            <option value={3}>Third floor</option>
+                                            <option value={4}>Fourth floor</option>
+                                          </select>
+                                        </div>
+
                                       <div>
                                         <label
                                           htmlFor={`edit-location-${opening.id}`}
@@ -1774,7 +1795,7 @@ export default function OpeningManager({
                                               },
                                             )
                                           }
-                                          className="mt-2 h-12 w-full rounded-xl border border-[#DEDAD1] bg-white px-4 text-sm text-[#444444] outline-none transition focus:border-[#B59A68]"
+                                          className="mt-1 h-9 w-full rounded-lg border border-[#DEDAD1] bg-white px-4 text-sm text-[#444444] outline-none transition focus:border-[#B59A68]"
                                         >
                                           {locationOptions.map(
                                             (location) => (
@@ -1789,7 +1810,7 @@ export default function OpeningManager({
                                         </select>
                                       </div>
 
-                                      <div className="sm:col-span-1 xl:col-span-2">
+                                      <div className="min-w-0">
                                         <label
                                           htmlFor={`edit-location-detail-${opening.id}`}
                                           className="text-sm font-medium text-[#666666]"
@@ -1814,15 +1835,15 @@ export default function OpeningManager({
                                             )
                                           }
                                           placeholder="Example: Master bedroom, rear wall"
-                                          className="mt-2 h-12 w-full rounded-xl border border-[#DEDAD1] bg-white px-4 text-sm text-[#444444] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#B59A68]"
+                                          className="mt-1 h-9 w-full rounded-lg border border-[#DEDAD1] bg-white px-4 text-sm text-[#444444] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#B59A68]"
                                         />
                                       </div>
                                     </div>
 
-                                    <div className="mt-5 grid gap-4 lg:grid-cols-2">
+                                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
                                       <OptionCard
                                         title="Mulled opening"
-                                        description="Two or more products joined in one opening."
+                                        description=""
                                         checked={opening.isMulled}
                                         onChange={(checked) =>
                                           updateOpeningConfiguration(
@@ -1842,7 +1863,7 @@ export default function OpeningManager({
 
                                       <OptionCard
                                         title="Impact products"
-                                        description="Apply impact requirements and mullion pricing."
+                                        description=""
                                         checked={opening.impact}
                                         onChange={(checked) =>
                                           updateOpeningConfiguration(
@@ -1856,7 +1877,7 @@ export default function OpeningManager({
                                     </div>
 
                                     {opening.isMulled && (
-                                      <div className="mt-5 max-w-sm">
+                                      <div className="mt-2 max-w-xs">
                                         <label
                                           htmlFor={`edit-unit-count-${opening.id}`}
                                           className="text-sm font-medium text-[#666666]"
@@ -1899,6 +1920,8 @@ export default function OpeningManager({
                                             opening.id
                                           }
                                           product={product}
+                                          siblingProducts={opening.products}
+                                          openingNumber={opening.openingNumber}
                                           impact={
                                             opening.impact
                                           }
@@ -2208,6 +2231,8 @@ function PriceLine({
 }
 
 type ProductEditorProps = {
+  siblingProducts: OpeningProduct[]
+  openingNumber: string | number
   openingId: string
   product: OpeningProduct
   impact: boolean
@@ -2221,6 +2246,8 @@ type ProductEditorProps = {
 }
 
 function ProductEditor({
+  siblingProducts,
+  openingNumber,
   openingId,
   product,
   impact,
@@ -2228,72 +2255,12 @@ function ProductEditor({
   onChange,
 }: ProductEditorProps) {
   const [previewOpen, setPreviewOpen] = useState(false)
-  const windowProduct = isWindowProduct(
-    product.productCategory,
-  )
-
-  const supplierOptions = Array.from(
-    new Set(
-      pricingProducts
-        .map((item) => item.supplier)
-        .filter(Boolean),
-    ),
-  ).sort()
-
-  const manufacturerOptions = Array.from(
-    new Set(
-      pricingProducts
-        .filter(
-          (item) =>
-            item.supplier === product.supplier,
-        )
-        .map((item) => item.manufacturer)
-        .filter(Boolean),
-    ),
-  ).sort()
-
-  const materialOptions = Array.from(
-    new Set(
-      pricingProducts
-        .filter(
-          (item) =>
-            item.supplier === product.supplier &&
-            item.manufacturer === product.manufacturer,
-        )
-        .map((item) => item.material)
-        .filter(Boolean),
-    ),
-  ).sort()
-
-  const productOptions = Array.from(
-    new Set(
-      pricingProducts
-        .filter(
-          (item) =>
-            item.supplier === product.supplier &&
-            item.manufacturer === product.manufacturer &&
-            item.material === product.material,
-        )
-        .map((item) => item.name)
-        .filter(Boolean),
-    ),
-  ).sort()
-
-  const configurationOptions = Array.from(
-    new Set([
-      product.configuration,
-      ...(productConfigurationOptions[
-        product.productCategory
-      ] ?? ['Standard']),
-    ].filter(Boolean)),
-  )
-
-  const productTypeOptions = Array.from(
-    new Set([
-      product.productCategory,
-      ...productOptions,
-    ].filter(Boolean)),
-  )
+  const [previewDimensions, setPreviewDimensions] = useState({
+    width: product.width,
+    height: product.height,
+  })
+  const [mulledHungPreviewOpen, setMulledHungPreviewOpen] = useState(false)
+  const [mulledPreviewOpen, setMulledPreviewOpen] = useState(false)
 
   return (
     <>
@@ -2309,13 +2276,46 @@ function ProductEditor({
                 gridPattern={product.gridPattern}
                 width={product.width}
                 height={product.height}
-              
+
                 hardwareStyle={product.hardwareStyle || product.handleSet || 'Raised'}
                 hardwareFinish={product.hardwareFinish || 'Satin Nickel'}
-              
+
                 openingDirection={product.openingDirection || 'Slide Right'}
               />
-            ) : (product.productCategory === 'Double Hung' || product.productCategory === 'Single Hung') ? (
+            ) : product.productCategory === 'Sliding Window' &&
+              product.configuration?.startsWith('XOX') ? (
+              <TripleGliderThumbnail
+                configuration={product.configuration}
+                color={product.color}
+                interiorColor={product.interiorColor}
+                exteriorColor={product.exteriorColor}
+                grids={product.grids}
+                gridPattern={product.gridPattern}
+                width={product.width}
+                height={product.height}
+              />
+            ) : product.productCategory === 'Sliding Window' ? (
+              <HorizontalSliderThumbnail
+                color={product.color}
+                interiorColor={product.interiorColor}
+                exteriorColor={product.exteriorColor}
+                grids={product.grids}
+                gridPattern={product.gridPattern}
+                width={product.width}
+                height={product.height}
+              />
+            ) : product.productCategory === 'Casement' ? (
+      <CasementThumbnail
+        configuration={product.configuration}
+        color={product.color}
+        interiorColor={product.interiorColor}
+        exteriorColor={product.exteriorColor}
+        grids={product.grids}
+        gridPattern={product.gridPattern}
+        width={product.width}
+        height={product.height}
+      />
+    ) : (product.productCategory === 'Double Hung' || product.productCategory === 'Single Hung') ? (
 <DualHungThumbnail color={product.color} interiorColor={product.interiorColor} exteriorColor={product.exteriorColor} grids={product.grids} gridPattern={product.gridPattern} width={product.width} height={product.height} />
 ) : (
 <img
@@ -2334,10 +2334,11 @@ function ProductEditor({
             <p className="mt-1 text-xs text-[#999999]">
               {product.position}
               </p>
-              
+
                 {(
-                  product.productCategory === 'Double Hung' ||
-                  product.productCategory === 'Single Hung'
+
+                  product.productCategory === 'Sliding Window' ||
+                    product.productCategory === 'Casement'
                 ) && (
                   <button
                     type="button"
@@ -2347,7 +2348,36 @@ function ProductEditor({
                     Preview Window
                   </button>
                 )}
-{product.productCategory === 'Sliding Glass Door' && (
+
+
+                {['Double Hung', 'Single Hung'].includes(product.productCategory) &&
+                  (siblingProducts.length >= 1 && siblingProducts.length <= 3) &&
+                  siblingProducts[0]?.id === product.id
+                  && siblingProducts.every(
+                    p => p.productCategory === product.productCategory
+                  ) && (
+                    <button data-dh-mulled-preview={openingId} aria-hidden="true" tabIndex={-1}
+                      type="button"
+                      onClick={() => setMulledHungPreviewOpen(true)}
+                      className="hidden"
+                    >
+                      Preview Mulled {siblingProducts.length === 3 ? 'A+B+C' : 'A+B'}
+                    </button>
+                  )}
+
+{product.productCategory === 'Casement' &&
+      siblingProducts.length > 1 &&
+      siblingProducts[0]?.id === product.id && (
+        <button
+          type="button"
+          data-mulled-preview={openingId}
+          onClick={() => setMulledPreviewOpen(true)}
+          className="hidden"
+        >
+          Open Mulled
+        </button>
+      )}
+      {product.productCategory === 'Sliding Glass Door' && (
                 <button
                   type="button"
                   onClick={() => setPreviewOpen(true)}
@@ -2380,636 +2410,318 @@ function ProductEditor({
         </span>
       </div>
 
-      <div className="mt-5 space-y-6">
-        <EditorSection
-          number="1"
-          title="Product"
-          description="Choose the product style, series and model."
-        >
 
-          <SelectField
-            label="Supplier"
-            value={product.supplier}
-            options={supplierOptions}
-            onChange={(value) => {
-              const nextManufacturer =
-                pricingProducts.find(
-                  (item) =>
-                    item.supplier === value,
-                )?.manufacturer ?? ''
+        {/* CRONUS_WINDOW_DETAILS_V2 */}
+        <div className="mt-5 rounded-xl border border-[#E5E0D7] bg-[#FAF9F6] p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-[#514638]">
+              WINDOW DETAILS — PRODUCT {product.label}
+            </h3>
+            <span className="rounded-full bg-white px-3 py-1 text-xs text-[#8E7854]">
+              {product.productCategory}
+            </span>
+          </div>
 
-              const nextMaterial =
-                pricingProducts.find(
-                  (item) =>
-                    item.supplier === value &&
-                    item.manufacturer === nextManufacturer,
-                )?.material ?? ''
+          <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm md:grid-cols-4">
+            {([
+              // CRONUS_DH_PRODUCT_CONFIGURATION_V2
+                ['Supplier', product.supplier],
+                ['Manufacturer', product.manufacturer],
+                ['Product Line', product.productLine || 'Not specified'],
+                ['Material', product.material],
+                ['Series', product.series || 'Not specified'],
+                ['Model', product.model || 'Not specified'],
+                ['Dimensions', `${product.width}" × ${product.height}"`],
+              ['Interior Finish', product.interiorColor || product.color],
+              ['Exterior Finish', product.exteriorColor || product.color],
+              ['Glass Package', product.glassType],
 
-              const nextProduct =
-                pricingProducts.find(
-                  (item) =>
-                    item.supplier === value &&
-                    item.manufacturer === nextManufacturer &&
-                    item.material === nextMaterial,
-                )
-
-              onChange(
-                openingId,
-                product.id,
-                'supplier',
-                value,
-              )
-
-              onChange(
-                openingId,
-                product.id,
-                'manufacturer',
-                nextManufacturer,
-              )
-
-              onChange(
-                openingId,
-                product.id,
-                'material',
-                nextMaterial,
-              )
-
-              if (nextProduct) {
-                onChange(
-                  openingId,
-                  product.id,
-                  'productCategory',
-                  nextProduct.name as ProductCategory,
-                )
-
-                onChange(
-                  openingId,
-                  product.id,
-                  'configuration',
-                  nextProduct.configuration,
-                )
-              }
-            }}
-          />
-
-          <SelectField
-            label="Manufacturer"
-            value={product.manufacturer}
-            options={manufacturerOptions}
-            onChange={(value) => {
-              const nextMaterial =
-                pricingProducts.find(
-                  (item) =>
-                    item.supplier === product.supplier &&
-                    item.manufacturer === value,
-                )?.material ?? ''
-
-              const nextProduct =
-                pricingProducts.find(
-                  (item) =>
-                    item.supplier === product.supplier &&
-                    item.manufacturer === value &&
-                    item.material === nextMaterial,
-                )
-
-              onChange(
-                openingId,
-                product.id,
-                'manufacturer',
-                value,
-              )
-
-              onChange(
-                openingId,
-                product.id,
-                'material',
-                nextMaterial,
-              )
-
-              if (nextProduct) {
-                onChange(
-                  openingId,
-                  product.id,
-                  'productCategory',
-                  nextProduct.name as ProductCategory,
-                )
-
-                onChange(
-                  openingId,
-                  product.id,
-                  'configuration',
-                  nextProduct.configuration,
-                )
-              }
-            }}
-          />
-
-          <SelectField
-            label="Material"
-            value={product.material}
-            options={materialOptions}
-            onChange={(value) => {
-              const nextProduct =
-                pricingProducts.find(
-                  (item) =>
-                    item.supplier === product.supplier &&
-                    item.manufacturer === product.manufacturer &&
-                    item.material === value,
-                )
-
-              onChange(
-                openingId,
-                product.id,
-                'material',
-                value,
-              )
-
-              if (nextProduct) {
-                onChange(
-                  openingId,
-                  product.id,
-                  'productCategory',
-                  nextProduct.name as ProductCategory,
-                )
-
-                onChange(
-                  openingId,
-                  product.id,
-                  'configuration',
-                  nextProduct.configuration,
-                )
-              }
-            }}
-          />
-
-          <SelectField
-            label="Product type"
-            value={product.productCategory}
-            options={productTypeOptions}
-            onChange={(value) =>
-              onChange(
-                openingId,
-                product.id,
-                'productCategory',
-                value as ProductCategory,
-              )
-            }
-          />
-
-          <SelectField
-            label="Configuration"
-            value={product.configuration}
-            options={configurationOptions}
-            onChange={(value) =>
-              onChange(
-                openingId,
-                product.id,
-                'configuration',
-                value,
-              )
-            }
-          />
-
-          <TextField
-            label="Series (optional)"
-            value={product.series}
-            placeholder="Example: 300 Series"
-            onChange={(value) =>
-              onChange(
-                openingId,
-                product.id,
-                'series',
-                value,
-              )
-            }
-          />
-
-          <TextField
-            label="Model (optional)"
-            value={product.model}
-            placeholder="Model name"
-            onChange={(value) =>
-              onChange(
-                openingId,
-                product.id,
-                'model',
-                value,
-              )
-            }
-          />
-        </EditorSection>
-
-        <EditorSection
-          number="2"
-          title="Dimensions"
-          description="Enter the width and height of this unit."
-        >
-          <TextField
-            label="Width"
-            value={product.width}
-            placeholder='Example: 36"'
-            inputMode="decimal"
-            onChange={(value) =>
-              onChange(
-                openingId,
-                product.id,
-                'width',
-                value,
-              )
-            }
-          />
-
-          <TextField
-            label="Height"
-            value={product.height}
-            placeholder='Example: 60"'
-            inputMode="decimal"
-            onChange={(value) =>
-              onChange(
-                openingId,
-                product.id,
-                'height',
-                value,
-              )
-            }
-          />
-        </EditorSection>
-
-        <EditorSection
-          number="3"
-          title="Glass"
-          description="Configure the glass package and safety options."
-        >
-          <SelectField
-            label="Glass package"
-            value={product.glassType}
-            options={glassOptions}
-            onChange={(value) =>
-              onChange(
-                openingId,
-                product.id,
-                'glassType',
-                value as GlassType,
-              )
-            }
-          />
-
-          <OptionCard
-            title="Tinted glass"
-            description="Add a tinted glass finish to this product."
-            checked={product.tinted === 'Yes'}
-            onChange={(checked) =>
-              onChange(
-                openingId,
-                product.id,
-                'tinted',
-                checked ? 'Yes' : 'No',
-              )
-            }
-          />
-
-          <OptionCard
-            title="Privacy glass"
-            description="Use obscure glass for added privacy."
-            checked={product.privacyGlass === 'Yes'}
-            onChange={(checked) =>
-              onChange(
-                openingId,
-                product.id,
-                'privacyGlass',
-                checked ? 'Yes' : 'No',
-              )
-            }
-          />
-
-          <OptionCard
-            title="Tempered glass"
-            description="Mark this product as tempered glass."
-            checked={product.tempered === 'Yes'}
-            onChange={(checked) =>
-              onChange(
-                openingId,
-                product.id,
-                'tempered',
-                checked ? 'Yes' : 'No',
-              )
-            }
-          />
-        </EditorSection>
-
-        <EditorSection
-          number="4"
-          title="Appearance"
-          description="Choose colors, grids and window screen options."
-        >
-          {(
-            product.productCategory === 'Single Hung' ||
-            product.productCategory === 'Double Hung'
-          ) ? (
-            <>
-              <SelectField
-                label="Interior Color"
-                value={product.interiorColor ?? 'White'}
-                options={['White', 'Black', 'Bronze']}
-                onChange={(value) =>
-                  onChange(
-                    openingId,
-                    product.id,
-                    'interiorColor',
-                    value as ColorOption,
-                  )
-                }
-              />
-
-              <SelectField
-                label="Exterior Color"
-                value={product.exteriorColor ?? product.color}
-                options={['White', 'Black', 'Bronze']}
-                onChange={(value) => {
-                  onChange(
-                    openingId,
-                    product.id,
-                    'exteriorColor',
-                    value as ColorOption,
-                  )
-                  onChange(
-                    openingId,
-                    product.id,
-                    'color',
-                    value as ColorOption,
-                  )
-                }}
-              />
-            </>
-          ) : (
-            <SelectField
-              label="Color"
-              value={product.color}
-              options={colorOptions}
-              onChange={(value) =>
-                onChange(
-                  openingId,
-                  product.id,
-                  'color',
-                  value as ColorOption,
-                )
-              }
-            />
-          )}
-
-          <OptionCard
-            title="Include grids"
-            description="Add a decorative grid pattern."
-            checked={product.grids === 'Yes'}
-            onChange={(checked) =>
-              onChange(
-                openingId,
-                product.id,
-                'grids',
-                checked ? 'Yes' : 'No',
-              )
-            }
-          />
-
-          {product.grids === 'Yes' && (
-            <SelectField
-              label="Grid pattern"
-              value={product.gridPattern}
-              options={[
-                '2 x 2',
-                '2 x 3',
-                '3 x 2',
-                '3 x 3',
-                'Match Existing',
-                'Custom',
-              ]}
-              onChange={(value) =>
-                onChange(
-                  openingId,
-                  product.id,
-                  'gridPattern',
-                  value,
-                )
-              }
-            />
-          )}
-
-          {windowProduct && (
-            <OptionCard
-              title="Screen included"
-              description="Included by default. Turn this off to remove the screen."
-              checked={product.screen === 'Yes'}
-              onChange={(checked) =>
-                onChange(
-                  openingId,
-                  product.id,
-                  'screen',
-                  checked ? 'Yes' : 'No',
-                )
-              }
-            />
-          )}
-        </EditorSection>
-
-          {product.productCategory === 'Sliding Glass Door' && (
-            <EditorSection
-              number="5"
-              title="Sliding Door Specifications"
-              description="Technical specifications synchronized with the photographic preview."
-            >
-              <div className="col-span-full grid w-full min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
-                <div className="min-w-0 w-full rounded-xl border border-[#E4E0D7] bg-white p-4">
-                  <p className="text-xs text-[#999999]">Configuration</p>
-                  <p className="mt-1 break-words font-medium">{product.configuration}</p>
+              ['Glass Construction',
+                product.glassConstruction || 'Not specified'],
+              ['Gas Fill',
+                product.gasFill || 'Not specified'],
+              ['Low-E Coating',
+                product.lowECoating || 'Not specified'],
+              ['Privacy Glass', product.privacyGlass],
+              ['Glass Pattern',
+                product.privacyGlass === 'Yes'
+                  ? (product.privacyGlassPattern || 'Obscure (P516)')
+                  : 'None'],
+              ['Grids', product.grids],
+              ['Grid Pattern',
+                product.grids === 'Yes'
+                  ? (product.gridPattern || 'Standard')
+                  : 'None'],
+              ['Tinted Glass', product.tinted],
+              ['Tempered Glass', product.tempered],
+              ['Screen Included', product.screen],
+              ['Impact', impact ? 'Yes' : 'No'],
+            ] as const).map(([label, value]) => (
+              <div key={label} className="min-w-0">
+                <div className="text-[11px] text-[#888]">
+                  {label}
                 </div>
-
-                <div className="min-w-0 w-full rounded-xl border border-[#E4E0D7] bg-white p-4">
-                  <p className="text-xs text-[#999999]">Opening Direction</p>
-                  <p className="mt-1 break-words font-medium">
-                    {product.openingDirection || 'Not selected'}
-                  </p>
-                </div>
-
-                <div className="min-w-0 w-full rounded-xl border border-[#E4E0D7] bg-white p-4">
-                  <p className="text-xs text-[#999999]">Track System</p>
-                  <p className="mt-1 break-words font-medium">
-                    {product.trackSystem ? `${product.trackSystem} Tracks` : 'Not selected'}
-                  </p>
-                </div>
-
-                <div className="min-w-0 w-full rounded-xl border border-[#E4E0D7] bg-white p-4">
-                  <p className="text-xs text-[#999999]">PGT Door Series</p>
-                  <p className="mt-1 break-words font-medium">
-                    {product.pgtDoorSeries === 'ns'
-                      ? 'SGD5570NS / SGD5470NS'
-                      : product.pgtDoorSeries === 'standard'
-                        ? 'SGD5570 / SGD5470'
-                        : 'Not selected'}
-                  </p>
-                </div>
-
-                <div className="min-w-0 w-full rounded-xl border border-[#E4E0D7] bg-white p-4">
-                  <p className="text-xs text-[#999999]">Handle Style</p>
-                  <p className="mt-1 break-words font-medium">
-                    {product.hardwareStyle || product.handleSet || 'Not selected'}
-                  </p>
-                </div>
-
-                <div className="min-w-0 w-full rounded-xl border border-[#E4E0D7] bg-white p-4">
-                  <p className="text-xs text-[#999999]">Hardware Finish</p>
-                  <p className="mt-1 break-words font-medium">
-                    {product.hardwareFinish}
-                  </p>
+                <div className="mt-0.5 break-words font-medium text-[#514638]">
+                  {value || 'Not specified'}
                 </div>
               </div>
+            ))}
+          </div>
 
-              <p className="col-span-full mt-2 text-xs leading-5 text-[#8E7854]">
-                To change these specifications, use Preview Door and press Save & Apply to Quote.
-              </p>
-            </EditorSection>
+          {product.privacyGlass === 'Yes' && (
+            <div className="mt-4 flex items-center gap-3 border-t border-[#E5E0D7] pt-4">
+              {(product.privacyGlassPattern || 'Obscure (P516)') === 'Obscure (P516)' && (
+                <img
+                  src="/window-glass/pgt-obscure-p516.webp"
+                  alt="PGT Obscure P516 glass sample"
+                  className="h-20 w-20 shrink-0 rounded-lg border border-[#E5E0D7] object-cover"
+                />
+              )}
+              <div>
+                <div className="text-sm font-semibold text-[#514638]">
+                  {product.privacyGlassPattern || 'Obscure (P516)'}
+                </div>
+                <p className="mt-1 text-xs text-[#888]">
+                  {(product.privacyGlassPattern || 'Obscure (P516)') === 'Obscure (P516)'
+                    ? 'PGT glass finish reference sample. Confirm compatibility with the selected manufacturer.'
+                    : 'Manufacturer photograph pending verification.'}
+                </p>
+              </div>
+            </div>
           )}
+        </div>
 
-        {!windowProduct && product.productCategory !== 'Sliding Glass Door' && (
-          <EditorSection
-            number="5"
-            title="Door Configuration"
-            description="Configure operation, handing, sill and hardware."
+
+        {/* CRONUS_SIMPLIFIED_PRODUCT_EDITOR_V7 */}
+        <div className="mt-4 rounded-xl border border-[#E5E0D7] bg-white p-4">
+          <label
+            htmlFor={`notes-${product.id}`}
+            className="text-sm font-semibold text-[#514638]"
           >
-            <SelectField
-              label="Swing direction"
-              value={product.swingDirection}
-              options={swingDirectionOptions}
-              onChange={(value) =>
-                onChange(
-                  openingId,
-                  product.id,
-                  'swingDirection',
-                  value as SwingDirection,
-                )
-              }
-            />
+            Notes
+          </label>
 
-            <SelectField
-              label="Door handing"
-              value={product.doorHanding}
-              options={doorHandingOptions}
-              onChange={(value) =>
-                onChange(
-                  openingId,
-                  product.id,
-                  'doorHanding',
-                  value as DoorHanding,
-                )
-              }
-            />
+          <p className="mt-1 text-xs text-[#888888]">
+            Special instructions, customer requests or production notes.
+          </p>
 
-            <SelectField
-              label="Sill"
-              value={product.sill}
-              options={sillOptions}
-              onChange={(value) =>
-                onChange(
-                  openingId,
-                  product.id,
-                  'sill',
-                  value as SillOption,
-                )
-              }
-            />
-
-            <TextField
-              label="Handle set"
-              value={product.handleSet}
-              placeholder="Example: Contemporary handle"
-              onChange={(value) =>
-                onChange(
-                  openingId,
-                  product.id,
-                  'handleSet',
-                  value,
-                )
-              }
-            />
-
-            <TextField
-              label="Lockset"
-              value={product.lockset}
-              placeholder="Example: Multi-point lock"
-              onChange={(value) =>
-                onChange(
-                  openingId,
-                  product.id,
-                  'lockset',
-                  value,
-                )
-              }
-            />
-
-            <SelectField
-              label="Hardware finish"
-              value={product.hardwareFinish}
-              options={hardwareFinishOptions}
-              onChange={(value) =>
-                onChange(
-                  openingId,
-                  product.id,
-                  'hardwareFinish',
-                  value as HardwareFinish,
-                )
-              }
-            />
-          </EditorSection>
-        )}
-
-        <EditorSection
-          number={windowProduct ? '5' : '6'}
-          title="Installation"
-          description="Add installation details and production notes."
-        >
-          <TextField
-            label="Installation"
-            value={product.installation}
-            placeholder="Example: Block installation"
-            onChange={(value) =>
+          <textarea
+            id={`notes-${product.id}`}
+            value={product.notes}
+            onChange={(event) =>
               onChange(
                 openingId,
                 product.id,
-                'installation',
-                value,
+                'notes',
+                event.target.value,
               )
             }
+            placeholder="Add notes for this product..."
+            rows={3}
+            className="mt-3 w-full resize-y rounded-xl border border-[#DEDAD1] bg-[#FAF9F6] px-4 py-3 text-sm leading-6 text-[#444444] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#B59A68] focus:bg-white"
           />
+        </div>
 
-          <div className="sm:col-span-2 xl:col-span-3">
-            <label
-              htmlFor={`notes-${product.id}`}
-              className="text-sm font-medium text-[#666666]"
-            >
-              Product notes
-            </label>
-
-            <textarea
-              id={`notes-${product.id}`}
-              value={product.notes}
-              onChange={(event) =>
-                onChange(
-                  openingId,
-                  product.id,
-                  'notes',
-                  event.target.value,
-                )
-              }
-              placeholder="Add special instructions or production notes..."
-              rows={3}
-              className="mt-2 w-full resize-none rounded-xl border border-[#DEDAD1] bg-[#FAF9F6] px-4 py-3 text-sm leading-6 text-[#444444] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#B59A68] focus:bg-white"
-            />
-          </div>
-        </EditorSection>
-      </div>
     </div>
 
-    
-      {previewOpen && (
+
+
+
+        {mulledHungPreviewOpen &&
+          (siblingProducts.length >= 1 && siblingProducts.length <= 3) &&
+          siblingProducts.every(
+            p => ['Double Hung', 'Single Hung'].includes(p.productCategory)
+          ) && siblingProducts.every(p => p.productCategory === siblingProducts[0].productCategory) && (
+            <div
+              className="fixed inset-0 z-[210] flex items-center justify-center bg-black/70 p-4"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Window Designer"
+            >
+              <div className="max-h-[95vh] w-full max-w-[1450px] overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
+                <div className="mb-4 flex items-center justify-between gap-4">
+                  <h2 className="text-xl font-semibold text-[#444]">
+                      {siblingProducts.length === 1
+                        ? `${siblingProducts[0].productCategory} Designer`
+                        : `Mulled ${siblingProducts[0].productCategory} Designer`}
+                    </h2>
+                  <button
+                    type="button"
+                    onClick={() => setMulledHungPreviewOpen(false)}
+                    className="rounded-lg border px-4 py-2"
+                  >
+                    Close
+                  </button>
+                </div>
+                {(() => {
+                  const Designer = siblingProducts[0].productCategory === 'Single Hung'
+                    ? MulledSingleHungPreview
+                    : MulledDoubleHungPreview
+                  return <Designer
+                  products={siblingProducts}
+                  openingNumber={openingNumber}
+                  {...(siblingProducts[0].productCategory === 'Single Hung'
+                    ? { pricingProducts }
+                    : {})}
+                  onApply={updates => {
+                    updates.forEach(update => {
+
+                        // CRONUS_DH_PRODUCT_CONFIGURATION_V2
+                        onChange(openingId, update.id, 'supplier',
+                          update.supplier || 'ABC Supply')
+                        onChange(openingId, update.id, 'manufacturer',
+                          update.manufacturer || 'PGT')
+                        onChange(openingId, update.id, 'material',
+                          update.material || 'Vinyl')
+                        onChange(openingId, update.id, 'productLine',
+                          update.productLine || '')
+                        if (siblingProducts[0].productCategory === 'Single Hung') {
+                          onChange(
+                            openingId,
+                            update.id,
+                            'catalogProductId',
+                            'catalogProductId' in update &&
+                              typeof update.catalogProductId === 'string'
+                              ? update.catalogProductId
+                              : ''
+                          )
+                        }
+                        onChange(openingId, update.id, 'series',
+                          update.series || '')
+                        onChange(openingId, update.id, 'model',
+                          update.model || '')
+                      onChange(openingId, update.id, 'width', update.width)
+                      onChange(openingId, update.id, 'height', update.height)
+
+                      onChange(openingId, update.id, 'color',
+                        update.color as OpeningProduct['color'])
+                      onChange(openingId, update.id, 'interiorColor',
+                        update.interiorColor as OpeningProduct['interiorColor'])
+                      onChange(openingId, update.id, 'exteriorColor',
+                        update.exteriorColor as OpeningProduct['exteriorColor'])
+                      onChange(openingId, update.id, 'grids',
+                        update.grids as OpeningProduct['grids'])
+                      onChange(openingId, update.id, 'gridPattern',
+                        update.gridPattern)
+                      onChange(openingId, update.id, 'glassType',
+                        update.glassType)
+                      onChange(openingId, update.id, 'tinted',
+                        update.tinted)
+                      onChange(openingId, update.id, 'privacyGlass',
+                        update.privacyGlass)
+                      onChange(
+                        openingId,
+                        update.id,
+                        'privacyGlassPattern',
+                        update.privacyGlassPattern || '',
+                      )
+
+                        onChange(
+                          openingId, update.id,
+                          'glassConstruction',
+                          update.glassConstruction
+                        )
+                        onChange(
+                          openingId, update.id,
+                          'gasFill',
+                          update.gasFill
+                        )
+                        onChange(
+                          openingId, update.id,
+                          'lowECoating',
+                          update.lowECoating
+                        )
+                        onChange(openingId, update.id, 'tempered',
+                        update.tempered)
+                      onChange(openingId, update.id, 'screen',
+                        update.screen)
+
+                    })
+                    setMulledHungPreviewOpen(false)
+                  }}
+                />
+                })()}
+              </div>
+            </div>
+          )}
+
+{mulledPreviewOpen &&
+        siblingProducts.length > 1 &&
+        siblingProducts.length <= 3 &&
+        siblingProducts.every(
+          p => p.productCategory === 'Casement'
+        ) && (
+          <div
+            className="fixed inset-0 z-[210] flex items-center justify-center bg-black/70 p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mulled Casement Preview"
+          >
+            <div className="max-h-[95vh] w-full max-w-[1450px] overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
+              <div className="mb-4 flex items-center justify-between gap-4">
+                <h2 className="text-xl font-semibold text-[#444]">
+                  Mulled Casement Preview
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setMulledPreviewOpen(false)}
+                  className="rounded-lg border px-4 py-2"
+                >
+                  Close
+                </button>
+              </div>
+
+              <MulledCasementPreview
+                products={siblingProducts}
+                openingNumber={openingNumber}
+              />
+            </div>
+          </div>
+        )}
+        {previewOpen && product.productCategory === 'Casement' && (
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Casement Window Preview"
+        >
+          <div className="max-h-[95vh] w-full max-w-[1450px] overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between gap-4">
+              <h2 className="text-xl font-semibold text-[#444444]">
+                Casement Window Preview
+              </h2>
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(false)}
+                className="rounded-lg border px-4 py-2"
+              >
+                Close
+              </button>
+            </div>
+            <CasementQuotePreview
+              initial={{
+                color: product.color,
+                interiorColor: product.interiorColor,
+                exteriorColor: product.exteriorColor,
+                grids: product.grids,
+                gridPattern: product.gridPattern,
+                configuration: product.configuration,
+              }}
+              onApply={changes => {
+                onChange(openingId, product.id, 'configuration', changes.configuration)
+                onChange(openingId, product.id, 'color', changes.color as typeof product.color)
+                onChange(openingId, product.id, 'interiorColor', changes.interiorColor as typeof product.color)
+                onChange(openingId, product.id, 'exteriorColor', changes.exteriorColor as typeof product.color)
+                onChange(openingId, product.id, 'grids', changes.grids as typeof product.grids)
+                onChange(openingId, product.id, 'gridPattern', changes.gridPattern)
+                setPreviewOpen(false)
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+{previewOpen && (
       product.productCategory === 'Double Hung' ||
       product.productCategory === 'Single Hung'
     ) && (
@@ -3022,7 +2734,10 @@ function ProductEditor({
           <div className="max-h-[95vh] w-full max-w-6xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
             <div className="mb-4 flex items-center justify-between gap-4">
               <h2 className="text-xl font-semibold text-[#444444]">
-                {product.productCategory} Window Preview
+                Opening #{openingNumber} — {product.productCategory} Window Preview
+                  <span className="ml-3 text-sm font-normal text-[#777777]">
+                    {previewDimensions.width}" × {previewDimensions.height}"
+                  </span>
               </h2>
               <button
                 type="button"
@@ -3035,6 +2750,11 @@ function ProductEditor({
 
             {product.productCategory === 'Single Hung'
               ? <PhotographicSingleHungWindow
+                initialWidth={product.width}
+                initialHeight={product.height}
+                onDimensionsChange={(width, height) =>
+                  setPreviewDimensions({ width, height })
+                }
               initial={{
                 color: product.color,
                 interiorColor: product.interiorColor,
@@ -3043,6 +2763,12 @@ function ProductEditor({
                 gridPattern: product.gridPattern,
               }}
               onApply={(changes) => {
+                  if (changes.width !== undefined) {
+                    onChange(openingId, product.id, 'width', changes.width)
+                  }
+                  if (changes.height !== undefined) {
+                    onChange(openingId, product.id, 'height', changes.height)
+                  }
                 onChange(openingId, product.id, 'color',
                   changes.color as typeof product.color)
                 onChange(openingId, product.id, 'interiorColor',
@@ -3056,6 +2782,11 @@ function ProductEditor({
                 setPreviewOpen(false)
               }}
             /> : <PhotographicDoubleHungWindow
+                initialWidth={product.width}
+                initialHeight={product.height}
+                onDimensionsChange={(width, height) =>
+                  setPreviewDimensions({ width, height })
+                }
               initial={{
                 color: product.color,
                 interiorColor: product.interiorColor,
@@ -3064,6 +2795,12 @@ function ProductEditor({
                 gridPattern: product.gridPattern,
               }}
               onApply={(changes) => {
+                  if (changes.width !== undefined) {
+                    onChange(openingId, product.id, 'width', changes.width)
+                  }
+                  if (changes.height !== undefined) {
+                    onChange(openingId, product.id, 'height', changes.height)
+                  }
                 onChange(openingId, product.id, 'color',
                   changes.color as typeof product.color)
                 onChange(openingId, product.id, 'interiorColor',
@@ -3080,6 +2817,98 @@ function ProductEditor({
           </div>
         </div>
       )}
+
+{previewOpen && product.productCategory === 'Sliding Window' && (
+      <div
+        className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Sliding Window Preview"
+      >
+        <div className="max-h-[95vh] w-full max-w-6xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
+          <div className="mb-4 flex items-center justify-between gap-4">
+            <h2 className="text-xl font-semibold text-[#444444]">
+              {product.configuration.startsWith('XOX')
+                ? 'Triple Glider Window Preview'
+                : 'Horizontal Slider Window Preview'}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setPreviewOpen(false)}
+              className="rounded-lg border px-4 py-2"
+            >
+              Close
+            </button>
+          </div>
+
+          <div className="mb-5 rounded-xl border border-[#E4E0D7] bg-[#FAF9F6] p-4">
+            <label className="block text-sm font-medium text-[#555555]">
+              Window Configuration
+            </label>
+            <select
+              value={product.configuration}
+              onChange={(event) =>
+                onChange(openingId, product.id, 'configuration', event.target.value)
+              }
+              className="mt-2 h-11 w-full rounded-lg border border-[#DEDAD1] bg-white px-3 text-sm text-[#444444]"
+            >
+              {['Standard', 'XO', 'OX', 'XOX 1:1:1', 'XOX 1:2:1'].map(option => (
+                <option key={option} value={option}>{option}</option>
+              ))}
+            </select>
+          </div>
+
+          {product.configuration.startsWith('XOX') ? (
+            <PhotographicTripleGliderWindow
+              initial={{
+                color: product.color,
+                interiorColor: product.interiorColor,
+                exteriorColor: product.exteriorColor,
+                grids: product.grids,
+                gridPattern: product.gridPattern,
+              }}
+              ratio={product.configuration === 'XOX 1:2:1' ? '1:2:1' : '1:1:1'}
+              onApply={(changes) => {
+                onChange(openingId, product.id, 'color',
+                  changes.color as typeof product.color)
+                onChange(openingId, product.id, 'interiorColor',
+                  changes.interiorColor as typeof product.color)
+                onChange(openingId, product.id, 'exteriorColor',
+                  changes.exteriorColor as typeof product.color)
+                onChange(openingId, product.id, 'grids',
+                  changes.grids as typeof product.grids)
+                onChange(openingId, product.id, 'gridPattern',
+                  changes.gridPattern)
+                setPreviewOpen(false)
+              }}
+            />
+          ) : (
+            <PhotographicHorizontalSliderWindow
+              initial={{
+                color: product.color,
+                interiorColor: product.interiorColor,
+                exteriorColor: product.exteriorColor,
+                grids: product.grids,
+                gridPattern: product.gridPattern,
+              }}
+              onApply={(changes) => {
+                onChange(openingId, product.id, 'color',
+                  changes.color as typeof product.color)
+                onChange(openingId, product.id, 'interiorColor',
+                  (changes.interiorColor ?? 'White') as typeof product.color)
+                onChange(openingId, product.id, 'exteriorColor',
+                  (changes.exteriorColor ?? changes.color) as typeof product.color)
+                onChange(openingId, product.id, 'grids',
+                  changes.grids as typeof product.grids)
+                onChange(openingId, product.id, 'gridPattern',
+                  changes.gridPattern)
+                setPreviewOpen(false)
+              }}
+            />
+          )}
+        </div>
+      </div>
+    )}
 
 {previewOpen && product.productCategory === 'Sliding Glass Door' && (
       <div
@@ -3144,44 +2973,6 @@ function ProductEditor({
     </>
   )
 }
-type EditorSectionProps = {
-  number: string
-  title: string
-  description: string
-  children: ReactNode
-}
-
-function EditorSection({
-  number,
-  title,
-  description,
-  children,
-}: EditorSectionProps) {
-  return (
-    <section className="rounded-2xl bg-[#FAF9F6] p-5">
-      <div className="mb-5 flex items-start gap-3">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#222222] text-xs font-medium text-white">
-          {number}
-        </span>
-
-        <div>
-          <h4 className="text-base font-medium text-[#4C4C4C]">
-            {title}
-          </h4>
-
-          <p className="mt-1 text-xs leading-5 text-[#999999]">
-            {description}
-          </p>
-        </div>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {children}
-      </div>
-    </section>
-  )
-}
-
 function getExteriorPosition(
   index: number,
   unitCount: number,
@@ -3273,97 +3064,6 @@ function OptionCard({
         />
       </span>
     </button>
-  )
-}
-
-type TextFieldProps = {
-  label: string
-  value: string
-  placeholder: string
-  inputMode?: 'text' | 'decimal' | 'numeric'
-  onChange: (value: string) => void
-}
-
-function TextField({
-  label,
-  value,
-  placeholder,
-  inputMode = 'text',
-  onChange,
-}: TextFieldProps) {
-  const inputId = `${label
-    .toLowerCase()
-    .replaceAll(' ', '-')}-${placeholder
-      .toLowerCase()
-      .replaceAll(' ', '-')}`
-
-  return (
-    <div>
-      <label
-        htmlFor={inputId}
-        className="text-sm font-medium text-[#666666]"
-      >
-        {label}
-      </label>
-
-      <input
-        id={inputId}
-        type="text"
-        inputMode={inputMode}
-        value={value}
-        onChange={(event) =>
-          onChange(event.target.value)
-        }
-        placeholder={placeholder}
-        className="mt-2 h-12 w-full rounded-xl border border-[#DEDAD1] bg-[#FAF9F6] px-4 text-sm text-[#444444] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#B59A68] focus:bg-white"
-      />
-    </div>
-  )
-}
-
-type SelectFieldProps = {
-  label: string
-  value: string
-  options: readonly string[]
-  onChange: (value: string) => void
-}
-
-function SelectField({
-  label,
-  value,
-  options,
-  onChange,
-}: SelectFieldProps) {
-  const inputId = `${label
-    .toLowerCase()
-    .replaceAll(' ', '-')}-${value
-      .toLowerCase()
-      .replaceAll(' ', '-')}`
-
-  return (
-    <div>
-      <label
-        htmlFor={inputId}
-        className="text-sm font-medium text-[#666666]"
-      >
-        {label}
-      </label>
-
-      <select
-        id={inputId}
-        value={value}
-        onChange={(event) =>
-          onChange(event.target.value)
-        }
-        className="mt-2 h-12 w-full rounded-xl border border-[#DEDAD1] bg-[#FAF9F6] px-4 text-sm text-[#444444] outline-none transition focus:border-[#B59A68] focus:bg-white"
-      >
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
-    </div>
   )
 }
 

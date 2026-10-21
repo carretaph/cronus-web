@@ -4,12 +4,17 @@ import PhotographicCasementWindow from './PhotographicCasementWindow'
 type Color = 'White' | 'Beige' | 'Bronze' | 'Black'
 type Grid = 'None' | '2x2' | '2x3' | '3x2' | '3x3' | 'Prairie' | 'Double Prairie'
 type View = 'Interior' | 'Exterior' | 'Window Only'
+type Hinge = 'Left Hinge' | 'Right Hinge'
 
 type Props = {
   color?: Color
   gridPattern?: Grid
   units?: 1 | 2 | 3
   view?: View
+  hinge?: Hinge
+  openingValue?: number
+  onOpeningChange?: (value: number) => void
+  showOperationControls?: boolean
 }
 
 const finishes = {
@@ -24,8 +29,14 @@ export default function InteractiveCasementWindow({
   gridPattern = 'None',
   units = 1,
   view = 'Interior',
+  hinge = 'Left Hinge',
+  openingValue,
+  onOpeningChange,
+  showOperationControls = true,
 }: Props) {
-  const [opening, setOpening] = useState(0)
+  const [internalOpening, setInternalOpening] = useState(0)
+  const opening = openingValue ?? internalOpening
+  const setOpening = onOpeningChange ?? setInternalOpening
   const id = useId().replace(/:/g, '')
   const finish = finishes[color]
 
@@ -40,6 +51,9 @@ export default function InteractiveCasementWindow({
 
   const progress = opening / 100
   const angle = progress * 88
+  const hingeOnLeft = hinge === 'Left Hinge'
+  const visualHingeLeft =
+    view === 'Exterior' ? hingeOnLeft : !hingeOnLeft
 
   const isPrairie =
     gridPattern === 'Prairie' || gridPattern === 'Double Prairie'
@@ -178,8 +192,8 @@ export default function InteractiveCasementWindow({
                 width: '100%',
                 height: '100%',
                 position: 'relative',
-                transformOrigin: 'left center',
-                transform: `translateX(${progress * 15}%) rotateY(${view === 'Exterior' ? -angle : angle}deg)`,
+                transformOrigin: hingeOnLeft ? 'left center' : 'right center',
+                transform: `translateX(${progress * (hingeOnLeft ? 15 : -15)}%) rotateY(${(view === 'Exterior' ? -angle : angle) * (hingeOnLeft ? 1 : -1)}deg)`,
                 transformStyle: 'preserve-3d',
                 transition: 'transform 180ms ease-out',
                 boxSizing: 'border-box',
@@ -313,7 +327,7 @@ export default function InteractiveCasementWindow({
 
                 <div style={{
                   position: 'absolute',
-                  right: -7,
+                  ...(visualHingeLeft ? { right: -7 } : { left: -7 }),
                   top: '45%',
                   width: 7,
                   height: 28,
@@ -325,6 +339,7 @@ export default function InteractiveCasementWindow({
           )
         })}
       </div>
+      {showOperationControls && (
 
       <div style={{
         maxWidth: 650,
@@ -340,7 +355,7 @@ export default function InteractiveCasementWindow({
           marginBottom: 12,
           fontWeight: 600,
         }}>
-          <span>Casement Operation</span>
+          <span>Casement Operation · {hinge}</span>
           <span>{opening}% Open</span>
         </div>
 
@@ -380,6 +395,7 @@ export default function InteractiveCasementWindow({
           Outward opening · {Math.round(angle)}°
         </div>
       </div>
+      )}
     </div>
   )
 }

@@ -11,6 +11,7 @@ type Props = {
   units?: 1 | 2 | 3
   view?: View
   ratio?: Ratio
+  showControls?: boolean
 }
 
 const finishes = {
@@ -26,20 +27,21 @@ export default function InteractiveTripleGliderWindow({
   units = 1,
   view = 'Interior',
   ratio = '1:1:1',
+  showControls = true,
 }: Props) {
   const [leftOpening, setLeftOpening] = useState(0)
   const [rightOpening, setRightOpening] = useState(0)
   const id = useId().replace(/:/g, '')
   const finish = finishes[color]
 
-  const sceneW = 1200
-  const sceneH = 510
-  const unitW = 360
-  const unitH = 205
+  const sceneW = 950
+  const sceneH = 560
+  const unitW = 700
+  const unitH = 360
   const mullion = 12
   const totalW = units * unitW + (units - 1) * mullion
   const winX = (sceneW - totalW) / 2
-  const winY = 125
+  const winY = 90
   const noWall = view === 'Window Only'
   const wall = view === 'Exterior' ? '#c9bca9' : '#e9e0d3'
   const photo = view === 'Exterior'
@@ -110,11 +112,21 @@ export default function InteractiveTripleGliderWindow({
   )
 
   return (
-    <div style={{ width: '100%' }}>
+    <div
+      data-layout="TRIPLE_GLIDER_SIDE_LAYOUT_V1"
+      style={{
+        display: 'grid',
+        gridTemplateColumns: showControls ? 'minmax(0, 7fr) minmax(260px, 3fr)' : 'minmax(0, 1fr)',
+        gap: 20,
+        alignItems: 'start',
+        width: '100%',
+      }}
+    >
+      <div style={{ minWidth: 0 }}>
       <svg
         viewBox={`0 0 ${sceneW} ${sceneH}`}
         width="100%"
-        style={{ display: 'block', maxWidth: 1050 }}
+        style={{ display: 'block', width: '100%' }}
         role="img"
         aria-label={`Triple Glider ${ratio}, ${units} units`}
       >
@@ -233,16 +245,18 @@ export default function InteractiveTripleGliderWindow({
             stroke={finish.dark} strokeWidth=".8" />
         )}
 
-        <text x={sceneW / 2} y="492"
+        <text x={sceneW / 2} y="535"
           textAnchor="middle" fontSize="15" fill="#514b44">
           {view === 'Interior' ? 'INTERIOR VIEW'
             : view === 'Exterior' ? 'EXTERIOR VIEW' : 'WINDOW ONLY'}
         </text>
       </svg>
+      </div>
 
       <div style={{
-        maxWidth: 650,
-        margin: '0 auto 20px',
+        width: '100%',
+        display: showControls ? 'block' : 'none',
+          margin: 0,
         padding: 20,
         background: '#fff',
         border: '1px solid #ddd',

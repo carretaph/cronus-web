@@ -206,10 +206,85 @@ export default function ContractSchedule() {
 
     setHandoff(parsedHandoff)
 
-    setScheduleForm({
+    const project = parsedHandoff.projectForm as
+      | (ContractProjectData & {
+          permitRequired?: YesNoUnknown
+          hoaRequired?: YesNoUnknown
+          petsOnProperty?: YesNoUnknown
+          gateCode?: string
+          parkingInstructions?: string
+          accessInstructions?: string
+        })
+      | undefined
+
+    const projectDefaults: Partial<ScheduleForm> = {}
+
+    if (project) {
+      if (project.permitRequired === 'Yes' ||
+          project.permitRequired === 'No') {
+        projectDefaults.permitRequired = project.permitRequired
+      }
+
+      if (project.hoaRequired === 'Yes' ||
+          project.hoaRequired === 'No') {
+        projectDefaults.hoaRequired = project.hoaRequired
+      }
+
+      if (project.petsOnProperty === 'Yes' ||
+          project.petsOnProperty === 'No') {
+        projectDefaults.petsOnProperty = project.petsOnProperty
+      }
+
+      if (typeof project.gateCode === 'string') {
+        projectDefaults.gateCode = project.gateCode
+      }
+
+      if (typeof project.parkingInstructions === 'string') {
+        projectDefaults.parkingInstructions =
+          project.parkingInstructions
+      }
+
+      if (typeof project.accessInstructions === 'string') {
+        projectDefaults.accessInstructions =
+          project.accessInstructions
+      }
+    }
+
+    const mergedSchedule: ScheduleForm = {
       ...defaultScheduleForm,
+      ...projectDefaults,
       ...savedSchedule,
-    })
+    }
+
+    // Legacy drafts may contain default placeholders rather
+    // than an actual answer. Use the project answer in that case.
+    for (const field of [
+      'permitRequired',
+      'hoaRequired',
+      'petsOnProperty',
+    ] as const) {
+      if (
+        mergedSchedule[field] === 'Unknown' &&
+        projectDefaults[field] !== undefined
+      ) {
+        mergedSchedule[field] = projectDefaults[field]!
+      }
+    }
+
+    for (const field of [
+      'gateCode',
+      'parkingInstructions',
+      'accessInstructions',
+    ] as const) {
+      if (
+        !mergedSchedule[field] &&
+        projectDefaults[field]
+      ) {
+        mergedSchedule[field] = projectDefaults[field]!
+      }
+    }
+
+    setScheduleForm(mergedSchedule)
   }, [])
 
   useEffect(() => {

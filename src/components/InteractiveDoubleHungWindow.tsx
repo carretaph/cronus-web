@@ -9,6 +9,8 @@ type Props = {
   units?: 1 | 2 | 3
   view?: View
   showControls?: boolean
+  windowWidth?: number
+  windowHeight?: number
 }
 
 const finishes = {
@@ -24,6 +26,8 @@ export default function InteractiveDoubleHungWindow({
   units = 1,
   view = 'Interior',
   showControls = true,
+  windowWidth,
+  windowHeight,
 }: Props) {
   const id = useId().replace(/:/g, '')
   const [lower, setLower] = useState(0)
@@ -32,8 +36,19 @@ export default function InteractiveDoubleHungWindow({
   const [upperTilt, setUpperTilt] = useState(0)
 
   const finish = finishes[color]
-  const unitW = 172
+  // CRONUS_DIMENSIONAL_PREVIEW_V4
   const unitH = 298
+  const validSize =
+    windowWidth !== undefined &&
+    windowHeight !== undefined &&
+    Number.isFinite(windowWidth) &&
+    Number.isFinite(windowHeight) &&
+    windowWidth > 0 &&
+    windowHeight > 0
+
+  const unitW = validSize
+    ? Math.max(75, Math.min(390, unitH * windowWidth / windowHeight))
+    : 172
   const mullion = 12
   const sceneW = 850
   const sceneH = 510
@@ -284,8 +299,8 @@ export default function InteractiveDoubleHungWindow({
           const x = winX + i * (unitW + mullion)
           const sx = x + 7
           const sashW = unitW - 14
-          const sashH = 149
-          const travel = 110
+        const sashH = unitH / 2
+        const travel = unitH * 110 / 298
 
           return (
             <g key={i}>
@@ -298,10 +313,10 @@ export default function InteractiveDoubleHungWindow({
                 sashW, sashH, `upper-${i}`, upperTilt)}
 
               {/* Lower sash moves upward */}
-              {sash(sx, winY + 142 - lower * travel / 100,
+              {sash(sx, winY + 7 + unitH / 2 - lower * travel / 100,
                 sashW, sashH, `lower-${i}`, lowerTilt)}
 
-              <rect x={x + 5} y={winY + 143}
+              <rect x={x + 5} y={winY + unitH / 2 - 6}
                 width={unitW - 10} height="8"
                 fill={`url(#${id}-frame)`}
                 stroke={finish.dark} strokeWidth="1" />

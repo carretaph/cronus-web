@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { pdf } from '@react-pdf/renderer'
 
 import EstimatePDF from '../components/pdf/EstimatePDF'
+import { renderEstimateOpeningImage } from '../utils/estimateOpeningImage'
 
 import doubleHungMulled2Image from '../assets/windows/double-hung-2units.png'
 import doubleHungMulled3Image from '../assets/windows/double-hung-3units.png'
@@ -16,6 +17,7 @@ import type { ApiContract } from '../services/contractsApi'
 import OpeningManager from './OpeningManager'
 import type { Opening } from './OpeningManager'
 import { getAuthenticatedUser } from '../auth/auth'
+import { createQuote, updateQuote, getQuoteByEstimateNumber, type ApiQuote } from '../services/quotesApi'
 import {
   calculateCoreProductPrice,
   type ProjectType,
@@ -154,35 +156,6 @@ function upsertStoredQuote(quote: StoredQuote) {
 }
 
 const quoteDraftStorageKey = 'cronus_complete_quote_draft_v1'
-
-function getEstimateCounterStorageKey(year: number) {
-  return `cronus_estimate_counter_${year}`
-}
-
-function createNextEstimateNumber() {
-  const fullYear = new Date().getFullYear()
-  const shortYear = String(fullYear).slice(-2)
-  const counterKey = getEstimateCounterStorageKey(fullYear)
-
-  const savedCounter = Number.parseInt(
-    localStorage.getItem(counterKey) ?? '0',
-    10,
-  )
-
-  const nextCounter = Number.isFinite(savedCounter)
-    ? savedCounter + 1
-    : 1
-
-  localStorage.setItem(
-    counterKey,
-    String(nextCounter),
-  )
-
-  return `STORY${shortYear}-${String(nextCounter).padStart(
-    3,
-    '0',
-  )}`
-}
 
 const getDefaultSalesperson = () =>
   getAuthenticatedUser()?.name?.trim() || ''
@@ -586,6 +559,7 @@ export default function NewQuote() {
   const [searchParams] = useSearchParams()
   const requestedCustomerId =
     searchParams.get('customerId')
+  const requestedEstimate = searchParams.get('estimate')
 
   const [customers, setCustomers] =
     useState<ApiCustomer[]>([])
@@ -683,6 +657,11 @@ export default function NewQuote() {
   const [saveStatus, setSaveStatus] = useState<
     'saved' | 'saving'
   >('saved')
+  const [remoteSaveMessage, setRemoteSaveMessage] = useState('Local draft only — not saved to server')
+  const [, setRemoteSaving] = useState(false)
+  const serverSaveLock = useRef(false)
+  const [remoteQuoteId, setRemoteQuoteId] = useState<number | null>(null)
+  const [loadingRemote, setLoadingRemote] = useState(Boolean(requestedEstimate))
 
   const [
     isAppointmentModalOpen,
@@ -698,6 +677,46 @@ export default function NewQuote() {
     useState('')
 
   useEffect(() => {
+    if (!requestedEstimate) return
+    let cancelled = false
+    setLoadingRemote(true)
+    async function openRemoteQuote() {
+      try {
+        const quote = await getQuoteByEstimateNumber(requestedEstimate!)
+        if (!quote) throw new Error('Quote not found on server')
+        const loadedOpenings: Opening[] = JSON.parse(quote.openingsJson)
+        const loadedProject: ProjectForm = JSON.parse(quote.projectFormJson)
+        const loadedDiscounts: Discount[] = JSON.parse(quote.discountsJson)
+        if (!Array.isArray(loadedOpenings) || !Array.isArray(loadedDiscounts) || !loadedProject || typeof loadedProject !== 'object') {
+          throw new Error('Incomplete quote data returned by server')
+        }
+        if (cancelled) return
+        // Persist the complete record before changing React state; never overwrite the previous draft on failure.
+        saveCompleteQuoteDraft(quote.estimateNumber, quote.customerId, loadedProject, loadedOpenings, loadedDiscounts, quote.selectedFinancingId as FinancingOptionId, quote.downPayment ?? 0)
+        setEstimateNumber(quote.estimateNumber)
+        setSelectedCustomerId(quote.customerId)
+        setProjectForm(loadedProject)
+        setOpenings(loadedOpenings)
+        setDiscounts(loadedDiscounts)
+        setSelectedFinancingId(quote.selectedFinancingId as FinancingOptionId)
+        setDownPayment(quote.downPayment ?? 0)
+        setRemoteQuoteId(quote.id ?? null)
+        setRemoteSaveMessage(`Loaded from server: ${quote.estimateNumber} (${loadedOpenings.length} openings)`)
+      } catch (error) {
+        if (!cancelled) {
+          setRemoteSaveMessage(`OPEN FAILED — local draft preserved: ${String(error)}`)
+          window.alert(`Could not open quote from server. Your local draft was preserved. ${String(error)}`)
+        }
+      } finally {
+        if (!cancelled) setLoadingRemote(false)
+      }
+    }
+    void openRemoteQuote()
+    return () => { cancelled = true }
+  }, [requestedEstimate])
+
+  useEffect(() => {
+    if (loadingRemote) return
     setSaveStatus('saving')
 
     const saveTimer = window.setTimeout(() => {
@@ -722,6 +741,7 @@ export default function NewQuote() {
     projectForm,
     selectedCustomerId,
     selectedFinancingId,
+    loadingRemote,
   ])
 
   function handleSaveQuote() {
@@ -735,6 +755,84 @@ export default function NewQuote() {
       downPayment,
     )
     setSaveStatus('saved')
+  }
+
+  async function saveQuoteToServer(
+    statusOverride?: QuoteStatus,
+    dispositionOverride?: AppointmentDisposition | null,
+  ): Promise<ApiQuote> {
+    if (serverSaveLock.current || loadingRemote) {
+      throw new Error('A quote is already being saved or loaded. Please wait.')
+    }
+    if (!selectedCustomerId || openings.length === 0) {
+      throw new Error('Select a customer and add at least one opening before saving.')
+    }
+    serverSaveLock.current = true
+    // Keep the local draft as a backup, even if the network request fails.
+    handleSaveQuote()
+    setRemoteSaving(true)
+    setRemoteSaveMessage('Saving to server...')
+    try {
+      const now = new Date().toISOString()
+      const customer = customers.find(item => item.id === selectedCustomerId)
+      // Only a quote explicitly loaded or created in this session can be updated.
+      // A local-only legacy estimate (e.g. STORY26-003) is never overwritten.
+      const existing = remoteQuoteId && estimateNumber
+        ? await getQuoteByEstimateNumber(estimateNumber)
+        : null
+      if (remoteQuoteId && (!existing || existing.id !== remoteQuoteId)) {
+        throw new Error('Previously saved server quote is missing or has changed. Update blocked.')
+      }
+      if (existing && existing.customerId !== selectedCustomerId) {
+        throw new Error('Customer mismatch. Server quote was NOT overwritten.')
+      }
+      const payload: ApiQuote = {
+        estimateNumber: existing?.estimateNumber ?? '',
+        customerId: selectedCustomerId,
+        customerName: customer ? `${customer.firstName} ${customer.lastName}` : projectForm.projectName,
+        customerEmail: customer?.email ?? '',
+        customerPhone: customer?.phone ?? '',
+        projectFormJson: JSON.stringify(projectForm),
+        openingsJson: JSON.stringify(openings),
+        discountsJson: JSON.stringify(discounts),
+        selectedFinancingId,
+        downPayment,
+        retailPrice,
+        discountTotal,
+        projectTotal,
+        status: statusOverride ?? existing?.status ?? 'Draft',
+        appointmentDisposition: dispositionOverride !== undefined
+          ? dispositionOverride
+          : existing?.appointmentDisposition ?? null,
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+      }
+      const saved = existing?.id
+        ? await updateQuote(existing.id, payload)
+        : await createQuote(payload)
+      if (!saved.id || !/^STORY\d{2}-\d+$/.test(saved.estimateNumber)) {
+        throw new Error('Server did not return a valid official STORY estimate number. Stop: check backend deployment.')
+      }
+      setRemoteQuoteId(saved.id)
+      setEstimateNumber(saved.estimateNumber)
+      saveCompleteQuoteDraft(saved.estimateNumber, selectedCustomerId, projectForm, openings, discounts, selectedFinancingId, downPayment)
+      setRemoteSaveMessage(`Saved to server: ${saved.estimateNumber} (${openings.length} openings)`)
+      return saved
+    } catch (error) {
+      setRemoteSaveMessage(`SERVER SAVE FAILED — local draft kept: ${String(error)}`)
+      throw error
+    } finally {
+      serverSaveLock.current = false
+      setRemoteSaving(false)
+    }
+  }
+
+  async function handleSaveQuoteToServer() {
+    try {
+      await saveQuoteToServer()
+    } catch (error) {
+      window.alert(`Server save failed. Your local draft is still available. ${String(error)}`)
+    }
   }
 
   const retailPrice = useMemo(
@@ -1083,6 +1181,8 @@ export default function NewQuote() {
     }))
 
     if (isDifferentCustomer) {
+      setRemoteQuoteId(null)
+      setRemoteSaveMessage('Local draft only — not saved to server')
       setEstimateNumber(null)
       setOpenings([])
 
@@ -1130,34 +1230,19 @@ export default function NewQuote() {
   }, [customers, requestedCustomerId])
 
   function ensureEstimateNumber() {
-    if (estimateNumber) {
-      return estimateNumber
+    if (!estimateNumber) {
+      throw new Error('Save the quote to the server before generating an official document.')
     }
-
-    const nextEstimateNumber = createNextEstimateNumber()
-
-    setEstimateNumber(nextEstimateNumber)
-
-    saveCompleteQuoteDraft(
-      nextEstimateNumber,
-      selectedCustomerId,
-      projectForm,
-      openings,
-      discounts,
-      selectedFinancingId,
-      downPayment,
-    )
-
-    return nextEstimateNumber
+    return estimateNumber
   }
 
   function saveQuoteToHistory(
     status: QuoteStatus,
     disposition: AppointmentDisposition | null =
       appointmentDisposition,
+    officialNumber?: string,
   ) {
-    const assignedEstimateNumber =
-      ensureEstimateNumber()
+    const assignedEstimateNumber = officialNumber ?? ensureEstimateNumber()
 
     const customerName = selectedCustomer
       ? `${selectedCustomer.firstName} ${selectedCustomer.lastName}`
@@ -1219,30 +1304,45 @@ export default function NewQuote() {
     }
 
     upsertStoredQuote(storedQuote)
-    handleSaveQuote()
+    saveCompleteQuoteDraft(
+      assignedEstimateNumber,
+      selectedCustomerId,
+      projectForm,
+      openings,
+      discounts,
+      selectedFinancingId,
+      downPayment,
+    )
 
     return storedQuote
   }
 
   async function handleSendQuote() {
-    const storedQuote = saveQuoteToHistory('Sent')
+    let saved: ApiQuote
+    try { saved = await saveQuoteToServer('Sent', appointmentDisposition) }
+    catch (error) { window.alert(`Cannot send estimate: ${String(error)}`); return }
+    const storedQuote = saveQuoteToHistory('Sent', appointmentDisposition, saved.estimateNumber)
 
     setQuoteActionMessage(
       `${storedQuote.estimateNumber} was saved in Quotes and marked as Sent.`,
     )
 
-    await createEstimatePdf()
+    await createEstimatePdf(saved.estimateNumber)
   }
 
-  function handleCloseAppointment(
+  async function handleCloseAppointment(
     disposition: AppointmentDisposition,
   ) {
     const status: QuoteStatus =
       disposition === 'Sale' ? 'Accepted' : 'Sent'
 
+    let saved: ApiQuote
+    try { saved = await saveQuoteToServer(status, disposition) }
+    catch (error) { window.alert(`Cannot close appointment: ${String(error)}`); return }
     const storedQuote = saveQuoteToHistory(
       status,
       disposition,
+      saved.estimateNumber,
     )
 
     setAppointmentDisposition(disposition)
@@ -1253,9 +1353,13 @@ export default function NewQuote() {
   }
 
   async function handleOrderNow() {
+    let saved: ApiQuote
+    try { saved = await saveQuoteToServer('Converted to Contract', 'Sale') }
+    catch (error) { window.alert(`Cannot create contract: ${String(error)}`); return }
     const storedQuote = saveQuoteToHistory(
       'Converted to Contract',
       'Sale',
+      saved.estimateNumber,
     )
 
     const now = new Date()
@@ -1396,6 +1500,35 @@ export default function NewQuote() {
             impact: opening.impact,
             price: openingPrice,
             image,
+            // CRONUS_ESTIMATE_DESIGNER_DETAILS_V1
+            specs: opening.products.map((item) => ({
+              position: item.position,
+              supplier: item.supplier,
+              manufacturer: item.manufacturer,
+              productLine: item.productLine,
+              material: item.material,
+              category: item.productCategory,
+              configuration: item.configuration,
+              series: item.series,
+              model: item.model,
+              width: item.width,
+              height: item.height,
+              color: item.color,
+              interiorColor: item.interiorColor,
+              exteriorColor: item.exteriorColor,
+              glassType: item.glassType,
+              glassConstruction: item.glassConstruction,
+              gasFill: item.gasFill,
+              lowECoating: item.lowECoating,
+              privacyGlass: item.privacyGlass,
+              privacyGlassPattern: item.privacyGlassPattern,
+              tempered: item.tempered,
+              tinted: item.tinted,
+              grids: item.grids,
+              gridPattern: item.gridPattern,
+              screen: item.screen,
+              notes: item.notes,
+            })),
             isMulled: opening.isMulled,
             unitCount: opening.unitCount,
           }
@@ -1419,7 +1552,7 @@ export default function NewQuote() {
     [discountBreakdown],
   )
 
-  async function createEstimatePdf() {
+  async function createEstimatePdf(officialNumber?: string) {
     if (isGeneratingEstimatePdf) {
       return
     }
@@ -1428,12 +1561,28 @@ export default function NewQuote() {
     setIsGeneratingEstimatePdf(true)
 
     try {
-      const assignedEstimateNumber =
-        ensureEstimateNumber()
+      const assignedEstimateNumber = officialNumber ?? (await saveQuoteToServer()).estimateNumber
 
       const customerName = selectedCustomer
         ? `${selectedCustomer.firstName} ${selectedCustomer.lastName}`
         : 'Customer'
+
+      // CRONUS_ESTIMATE_DYNAMIC_IMAGES_V1
+      const estimateImages = new Map<string, string>()
+
+      for (const opening of openings) {
+        if (opening.isActive === false || !opening.products.length) {
+          continue
+        }
+
+        const generated = renderEstimateOpeningImage(
+          opening.products,
+        )
+
+        if (generated) {
+          estimateImages.set(opening.openingNumber, generated)
+        }
+      }
 
       const document = (
         <EstimatePDF
@@ -1460,6 +1609,7 @@ export default function NewQuote() {
 
             return {
               ...product,
+              image: estimateImages.get(product.openingNumber) ?? product.image,
               promotionalPrice,
               savings: Math.max(
                 0,
@@ -1504,11 +1654,10 @@ export default function NewQuote() {
     }
   }
 
-  function prepareEstimateEmail() {
-    const assignedEstimateNumber =
-      ensureEstimateNumber()
-
-    handleSaveQuote()
+  async function prepareEstimateEmail() {
+    let assignedEstimateNumber: string
+    try { assignedEstimateNumber = (await saveQuoteToServer()).estimateNumber }
+    catch (error) { window.alert(`Cannot prepare email: ${String(error)}`); return }
 
     const customerName = selectedCustomer
       ? `${selectedCustomer.firstName} ${selectedCustomer.lastName}`
@@ -1969,6 +2118,7 @@ export default function NewQuote() {
               </div>
             </div>
 
+            <p className="mt-4 text-sm font-medium text-[#8D7651]" role="status">{remoteSaveMessage}</p>
             <div className="mt-8 flex flex-col justify-between gap-4 border-t border-[#ECE8DF] pt-6 sm:flex-row sm:items-center">
               <p className="text-sm text-[#999999]">
                 Next: add openings, windows and doors.
@@ -1977,14 +2127,14 @@ export default function NewQuote() {
               <div className="flex items-center gap-3">
                 <span className="text-xs font-medium uppercase tracking-[0.12em] text-[#999999]">
                   {saveStatus === 'saving'
-                    ? 'Saving...'
+                    ? 'Saving locally...'
                     : 'Saved'}
                 </span>
 
                 <button
                   type="button"
                   disabled={!canContinue}
-                  onClick={handleSaveQuote}
+                  onClick={() => { void handleSaveQuoteToServer() }}
                   className="inline-flex h-12 items-center justify-center rounded-xl bg-[#222222] px-7 text-sm font-medium uppercase tracking-[0.14em] text-white transition hover:bg-[#B59A68] disabled:bg-[#D8D5CE] disabled:text-[#A8A39A]"
                 >
                   Save quote
@@ -2021,7 +2171,7 @@ export default function NewQuote() {
 
                 <button
                   type="button"
-                  onClick={handleSaveQuote}
+                  onClick={() => { void handleSaveQuoteToServer() }}
                   className="inline-flex h-11 items-center justify-center rounded-xl border border-[#D8D4CB] bg-white px-5 text-sm font-medium text-[#555555] transition hover:border-[#B59A68] hover:text-[#9A8258]"
                 >
                   Save quote
@@ -2339,7 +2489,7 @@ export default function NewQuote() {
 
                   <button
                     type="button"
-                    onClick={createEstimatePdf}
+                    onClick={() => { void createEstimatePdf() }}
                     disabled={isGeneratingEstimatePdf}
                     className="mt-7 inline-flex h-14 w-full items-center justify-center rounded-xl bg-[#222222] px-6 text-sm font-medium uppercase tracking-[0.14em] text-white transition hover:bg-[#B59A68] disabled:cursor-wait disabled:bg-[#777777]"
                   >
@@ -2432,7 +2582,7 @@ export default function NewQuote() {
                   <button
                     type="button"
                     disabled={!estimateEmailTo.trim()}
-                    onClick={prepareEstimateEmail}
+                    onClick={() => { void prepareEstimateEmail() }}
                     className="mt-6 inline-flex h-14 w-full items-center justify-center rounded-xl border border-[#222222] bg-white px-6 text-sm font-medium uppercase tracking-[0.14em] text-[#222222] transition hover:bg-[#222222] hover:text-white disabled:cursor-not-allowed disabled:border-[#D8D5CE] disabled:text-[#A8A39A]"
                   >
                     Prepare email
@@ -2655,7 +2805,7 @@ export default function NewQuote() {
 
                 <button
                   type="button"
-                  onClick={handleSaveQuote}
+                  onClick={() => { void handleSaveQuoteToServer() }}
                   className="inline-flex h-12 items-center justify-center rounded-xl bg-[#222222] px-7 text-sm font-medium uppercase tracking-[0.14em] text-white transition hover:bg-[#B59A68]"
                 >
                   Save pricing & financing

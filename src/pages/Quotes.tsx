@@ -393,7 +393,7 @@ void quotesLoading
 
                   <div className="flex flex-wrap gap-3 xl:justify-end">
                     <Link
-                      to="/portal/quotes/new"
+                      to={`/portal/quotes/new?estimate=${encodeURIComponent(quote.estimateNumber)}`}
                       className="inline-flex h-11 items-center justify-center rounded-xl border border-[#D8D4CB] bg-white px-5 text-sm font-medium text-[#555555] transition hover:border-[#B59A68] hover:text-[#9A8258]"
                     >
                       Open

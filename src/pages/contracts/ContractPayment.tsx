@@ -78,7 +78,7 @@ function getPaymentMethodLabel(
       return 'Custom Financing'
 
     default:
-      return 'Cash / Paid in Full'
+      return 'Cash / No Financing'
   }
 }
 
@@ -488,7 +488,7 @@ export default function ContractPayment() {
 
               <div className="mt-7 grid gap-4 md:grid-cols-2">
                 <PaymentOption
-                  title="Cash / Paid in Full"
+                  title="Cash / No Financing"
                   description="Customer will pay the project without financing."
                   checked={
                     paymentForm.paymentMethod ===

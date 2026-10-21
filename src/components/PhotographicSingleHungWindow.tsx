@@ -13,11 +13,16 @@ type Settings = {
   exteriorColor?: string
   grids: string
   gridPattern: string
+  width?: string
+  height?: string
 }
 
 type Props = {
   initial: Settings
   onApply: (changes: Settings) => void
+  initialWidth: string
+  initialHeight: string
+  onDimensionsChange?: (width: string, height: string) => void
 }
 
 const patterns: Grid[] = [
@@ -38,9 +43,36 @@ function supportedGrid(value: string): Grid | null {
 export default function PhotographicSingleHungWindow({
   initial,
   onApply,
+  initialWidth,
+  initialHeight,
+  onDimensionsChange,
 }: Props) {
   type DisplayView = 'Interior' | 'Exterior' | 'Interior / Exterior'
   type ExteriorFinish = 'White' | 'Black' | 'Bronze'
+
+  const [width, setWidth] = useState(initialWidth)
+  const [height, setHeight] = useState(initialHeight)
+
+  const numericWidth = Number(width)
+  const numericHeight = Number(height)
+
+  const validDimensions =
+    width.trim() !== '' &&
+    height.trim() !== '' &&
+    Number.isFinite(numericWidth) &&
+    Number.isFinite(numericHeight) &&
+    numericWidth > 0 &&
+    numericHeight > 0
+
+  const updateWidth = (value: string) => {
+    setWidth(value)
+    onDimensionsChange?.(value, height)
+  }
+
+  const updateHeight = (value: string) => {
+    setHeight(value)
+    onDimensionsChange?.(width, value)
+  }
 
   const [grids, setGrids] = useState(initial.grids || 'No')
   const [gridPattern, setGridPattern] = useState(initial.gridPattern || '2x2')
@@ -81,6 +113,8 @@ export default function PhotographicSingleHungWindow({
         units={1}
         view={side}
         showControls={controls}
+        windowWidth={validDimensions ? numericWidth : undefined}
+        windowHeight={validDimensions ? numericHeight : undefined}
       />
     </div>
   )
@@ -130,8 +164,44 @@ export default function PhotographicSingleHungWindow({
       <div className="min-w-0 space-y-5">
         <div>
           <h3 className="text-lg font-semibold text-[#444444]">
-            Customize Double Hung
+            Customize Single Hung
           </h3>
+        </div>
+
+        {/* CRONUS_DIMENSION_PANEL_V4 */}
+        <div className="rounded-xl border border-[#E8E5DE] p-3">
+          <h4 className="mb-3 text-sm font-semibold text-[#444444]">
+            Window Dimensions
+          </h4>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="text-sm text-[#555555]">
+              Width (inches)
+              <input
+                type="number"
+                min="0.125"
+                step="any"
+                value={width}
+                onChange={e => updateWidth(e.target.value)}
+                className="mt-2 w-full rounded-xl border border-[#DDD9D0] bg-white p-3"
+              />
+            </label>
+            <label className="text-sm text-[#555555]">
+              Height (inches)
+              <input
+                type="number"
+                min="0.125"
+                step="any"
+                value={height}
+                onChange={e => updateHeight(e.target.value)}
+                className="mt-2 w-full rounded-xl border border-[#DDD9D0] bg-white p-3"
+              />
+            </label>
+          </div>
+          {!validDimensions && (
+            <p className="mt-2 text-xs text-red-600">
+              Enter valid dimensions before saving.
+            </p>
+          )}
         </div>
 
         <label className="block text-sm font-medium text-[#555555]">
@@ -204,7 +274,10 @@ export default function PhotographicSingleHungWindow({
 
         <button
           type="button"
-          onClick={() => onApply({
+          disabled={!validDimensions}
+          onClick={() => validDimensions && onApply({
+            width,
+            height,
             color: exteriorColor,
             interiorColor,
             exteriorColor,

@@ -29,6 +29,35 @@ type EstimateProject = {
   salesperson: string
 }
 
+type EstimateProductSpecs = {
+  position?: string
+  supplier?: string
+  manufacturer?: string
+  productLine?: string
+  material?: string
+  category?: string
+  configuration?: string
+  series?: string
+  model?: string
+  width?: string
+  height?: string
+  color?: string
+  interiorColor?: string
+  exteriorColor?: string
+  glassType?: string
+  glassConstruction?: string
+  gasFill?: string
+  lowECoating?: string
+  privacyGlass?: string
+  privacyGlassPattern?: string
+  tempered?: string
+  tinted?: string
+  grids?: string
+  gridPattern?: string
+  screen?: string
+  notes?: string
+}
+
 type EstimateProduct = {
   id: string
   openingNumber: string
@@ -43,6 +72,7 @@ type EstimateProduct = {
   image?: string
   unitCount?: number
   isMulled?: boolean
+  specs?: EstimateProductSpecs[]
 }
 
 type EstimateDiscount = {
@@ -208,9 +238,9 @@ const styles = StyleSheet.create({
     objectFit: 'contain',
   },
   detailsText: {
-    fontSize: 7.3,
-    lineHeight: 1.45,
-    textTransform: 'uppercase',
+    fontSize: 7.1,
+    lineHeight: 1.35,
+    marginBottom: 2,
   },
   pricingLabel: {
     fontSize: 6.4,
@@ -332,6 +362,165 @@ const styles = StyleSheet.create({
     marginTop: 2,
     fontSize: 7,
   },
+
+  // CRONUS_ESTIMATE_CARD_LAYOUT_V2
+  sectionHeading: {
+    marginTop: 8,
+    marginBottom: 10,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderBottomWidth: 1.5,
+    borderBottomColor: gold,
+    paddingBottom: 7,
+  },
+  sectionTitle: {
+    fontFamily: 'Helvetica-Bold',
+    fontSize: 11,
+    color: navy,
+    letterSpacing: 0.6,
+  },
+  sectionCaption: {
+    fontSize: 7,
+    color: medium,
+  },
+  estimateCard: {
+    marginBottom: 12,
+    borderWidth: 0.8,
+    borderColor: '#DCD9D2',
+    borderRadius: 7,
+    backgroundColor: '#FFFFFF',
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    backgroundColor: '#F7F6F3',
+    borderBottomWidth: 0.8,
+    borderBottomColor: '#E4E0D8',
+  },
+  cardHeaderLeft: {
+    width: '69%',
+  },
+  cardEyebrow: {
+    fontFamily: 'Helvetica-Bold',
+    fontSize: 7.3,
+    color: gold,
+    marginBottom: 4,
+    letterSpacing: 0.4,
+  },
+  cardTitle: {
+    fontFamily: 'Helvetica-Bold',
+    fontSize: 11,
+    color: dark,
+    marginBottom: 4,
+  },
+  cardSubtitle: {
+    fontSize: 7.6,
+    lineHeight: 1.45,
+    color: medium,
+  },
+  cardHeaderRight: {
+    width: '30%',
+    alignItems: 'flex-end',
+  },
+  cardPriceLabel: {
+    fontSize: 6.8,
+    color: medium,
+    marginBottom: 4,
+  },
+  cardPrice: {
+    fontFamily: 'Helvetica-Bold',
+    fontSize: 14,
+    color: navy,
+  },
+  cardBody: {
+    flexDirection: 'row',
+    padding: 9,
+    minHeight: 130,
+  },
+  cardImageArea: {
+    width: '26%',
+    paddingRight: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRightWidth: 0.7,
+    borderRightColor: '#E9E6E0',
+  },
+  cardImage: {
+    width: 105,
+    height: 105,
+    objectFit: 'contain',
+  },
+  cardMulled: {
+    marginTop: 5,
+    fontSize: 7,
+    fontFamily: 'Helvetica-Bold',
+    textAlign: 'center',
+    color: navy,
+  },
+  cardSpecsArea: {
+    width: '74%',
+    paddingLeft: 13,
+  },
+  cardSpecsHeading: {
+    fontFamily: 'Helvetica-Bold',
+    fontSize: 8,
+    color: navy,
+    marginBottom: 7,
+  },
+  cardSpecsColumns: {
+    flexDirection: 'row',
+    gap: 11,
+  },
+  cardSpecsColumn: {
+    flex: 1,
+  },
+  cardSpecLine: {
+    fontSize: 7.6,
+    lineHeight: 1.38,
+    color: dark,
+    marginBottom: 4,
+  },
+  cardNotes: {
+    marginHorizontal: 12,
+    marginBottom: 11,
+    padding: 9,
+    borderLeftWidth: 2.5,
+    borderLeftColor: gold,
+    backgroundColor: '#F8F7F4',
+  },
+  cardNotesTitle: {
+    fontFamily: 'Helvetica-Bold',
+    fontSize: 7.5,
+    color: navy,
+    marginBottom: 4,
+  },
+  cardNotesBody: {
+    fontSize: 8,
+    lineHeight: 1.4,
+    color: dark,
+  },
+  cardPriceFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderTopWidth: 0.7,
+    borderTopColor: '#E4E0D8',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  cardRetail: {
+    fontSize: 7.5,
+    color: medium,
+  },
+  cardSavings: {
+    fontFamily: 'Helvetica-Bold',
+    fontSize: 7.5,
+    color: green,
+  },
   footer: {
     position: 'absolute',
     right: 26,
@@ -414,17 +603,168 @@ function getProductImage(category: string) {
   return pictureImage
 }
 
-function productDetails(product: EstimateProduct) {
-  return [
-    'WINDOW - DOUBLE PANE',
-    product.category,
-    'WHITE',
-    product.impact ? 'IMPACT' : 'NON-IMPACT',
-    'SCREEN INCLUDED',
-    'CLEAR GLASS',
-    'NOT TEMPERED',
-    'NO GRIDS',
-  ]
+// CRONUS_ESTIMATE_CLIENT_FRIENDLY_V2
+function productDetails(product: EstimateProduct): string[] {
+  const specs = product.specs ?? []
+  if (!specs.length) return []
+
+  const result: string[] = []
+
+  const add = (label: string, value?: string) => {
+    const clean = value?.trim()
+    if (clean) result.push(`${label}: ${clean}`)
+  }
+
+  const manufacturers = [...new Set(
+    specs
+      .map((item) => item.manufacturer?.trim())
+      .filter((value): value is string => Boolean(value)),
+  )]
+
+  add('Manufacturer', manufacturers.join(' / '))
+
+  const describe = (item: EstimateProductSpecs): string[] => {
+    const lines: string[] = []
+
+    const put = (label: string, value?: string) => {
+      const clean = value?.trim()
+      if (clean) lines.push(`${label}: ${clean}`)
+    }
+
+    const inside = item.interiorColor || item.color
+    const outside = item.exteriorColor || item.color
+
+    if (
+      inside && outside &&
+      inside.trim().toLowerCase() ===
+        outside.trim().toLowerCase()
+    ) {
+      put('Frame color', inside)
+    } else {
+      put('Interior color', inside)
+      put('Exterior color', outside)
+    }
+
+    const glass = [
+      item.glassConstruction,
+      item.glassType,
+      item.lowECoating,
+      item.gasFill,
+    ]
+      .map((value) => value?.trim())
+      .filter((value): value is string => Boolean(value))
+
+    if (glass.length) {
+      put('Glass', [...new Set(glass)].join(' / '))
+    }
+
+    if (item.grids && item.grids !== 'No') {
+      put(
+        'Grids',
+        item.grids === 'Yes'
+          ? item.gridPattern || 'Included'
+          : item.grids,
+      )
+    }
+
+    if (item.privacyGlass === 'Yes') {
+      put(
+        'Privacy glass',
+        item.privacyGlassPattern || 'Yes',
+      )
+    }
+
+    if (item.tempered === 'Yes') {
+      put('Tempered glass', 'Yes')
+    }
+
+    if (item.tinted === 'Yes') {
+      put('Tinted glass', 'Yes')
+    }
+
+    if (item.screen === 'Yes') {
+      put('Screen', 'Included')
+    } else if (item.screen === 'No') {
+      put('Screen', 'Not included')
+    }
+
+    return lines
+  }
+
+  const perWindow = specs.map(describe)
+
+  if (perWindow.length === 1) {
+    return [...result, ...perWindow[0]]
+  }
+
+  const common = perWindow[0].filter(
+    (line) =>
+      perWindow.every((lines) => lines.includes(line)),
+  )
+
+  result.push(...common)
+
+  perWindow.forEach((lines, index) => {
+    const unique = lines.filter(
+      (line) => !common.includes(line),
+    )
+
+    if (!unique.length) return
+
+    const position = specs[index].position?.trim()
+    const normalized = position?.toLowerCase() || ''
+
+    const label =
+      normalized.includes('left')
+        ? 'Left window'
+        : normalized.includes('right')
+          ? 'Right window'
+          : position || `Window ${index + 1}`
+
+    unique.forEach((line) => {
+      result.push(`${label} — ${line}`)
+    })
+  })
+
+  return result
+}
+
+
+// CRONUS_MULLED_HEADER_DIMENSIONS_V3
+function estimateDimensions(product: EstimateProduct): string {
+  const specs = product.specs ?? []
+
+  if (!product.isMulled && specs.length <= 1) {
+    return `${product.width || '0'}" × ${product.height || '0'}"`
+  }
+
+  const dimensions = specs.map((item, index) => {
+    const position = item.position?.trim()
+    const normalized = position?.toLowerCase() || ''
+
+    const label =
+      normalized.includes('left')
+        ? 'Left'
+        : normalized.includes('right')
+          ? 'Right'
+          : position || `Window ${index + 1}`
+
+    const width = item.width?.trim()
+    const height = item.height?.trim()
+
+    if (width && height) {
+      return `${label}: ${width}" × ${height}"`
+    }
+
+    if (width) return `${label}: ${width}" wide`
+    if (height) return `${label}: ${height}" high`
+
+    return `${label}: dimensions not specified`
+  })
+
+  return dimensions.length
+    ? dimensions.join('  •  ')
+    : 'Individual dimensions not specified'
 }
 
 export default function EstimatePDF({
@@ -448,7 +788,7 @@ export default function EstimatePDF({
       creator="Story Windows & Doors"
     >
       <Page size="LETTER" style={styles.page}>
-        <View style={styles.header} fixed>
+        <View style={styles.header}>
           <View style={styles.headerLeft}>
             <Image src={storyLogo} style={styles.logo} />
 
@@ -529,145 +869,154 @@ export default function EstimatePDF({
           </View>
         </View>
 
-        <View style={styles.blueBar} fixed>
-          <Text style={[styles.blueBarText, styles.idColumn]}>
-            ID#
+
+        <View style={styles.sectionHeading} wrap={false}>
+          <Text style={styles.sectionTitle}>
+            PROJECT WINDOWS &amp; DOORS
           </Text>
-          <Text style={[styles.blueBarText, styles.roomColumn]}>
-            ROOM
-          </Text>
-          <Text style={[styles.blueBarText, styles.sizeColumn]}>
-            SIZE
-          </Text>
-          <Text style={[styles.blueBarText, styles.imageColumn]}>
-            IMAGE
-          </Text>
-          <Text style={[styles.blueBarText, styles.detailsColumn]}>
-            DETAILS
-          </Text>
-          <Text style={[styles.blueBarText, styles.priceColumn]}>
-            PRICE
+          <Text style={styles.sectionCaption}>
+            {products.length} OPENINGS
           </Text>
         </View>
 
-        {products.map((product) => (
-          <View
-            key={product.id}
-            style={styles.productRow}
-            wrap={false}
-          >
-            <View
-              style={[
-                styles.productCell,
-                styles.idColumn,
-              ]}
-            >
-              <Text style={styles.bold}>
-                {product.openingNumber}
-              </Text>
-            </View>
+        {products.map((product) => {
+          const details = productDetails(product)
 
-            <View
-              style={[
-                styles.productCell,
-                styles.roomColumn,
-              ]}
-            >
-              <Text style={styles.roomText}>
-                {product.location || '—'}
-              </Text>
-            </View>
+          const productNotes = (product.specs ?? [])
+            .map((item) => item.notes?.trim())
+            .filter((note): note is string => Boolean(note))
+            .filter(
+              (note, index, notes) =>
+                notes.indexOf(note) === index,
+            )
 
-            <View
-              style={[
-                styles.productCell,
-                styles.sizeColumn,
-              ]}
-            >
-              <Text style={styles.sizeText}>
-                {product.width || '0'}W
-              </Text>
-              <Text style={styles.sizeText}>
-                {product.height || '0'}H
-              </Text>
-            </View>
+          const leftDetails = details.filter(
+            (_, index) => index % 2 === 0,
+          )
 
-            <View
-              style={[
-                styles.productCell,
-                styles.imageColumn,
-                styles.productImageWrap,
-              ]}
-            >
-              <Image
-                src={product.image ?? getProductImage(product.category)}
-                style={styles.productImage}
-              />
+          const rightDetails = details.filter(
+            (_, index) => index % 2 === 1,
+          )
 
-              {product.isMulled && (
-                <Text
-                  style={{
-                    marginTop: 3,
-                    fontSize: 7,
-                    fontFamily: 'Helvetica-Bold',
-                    textAlign: 'center',
-                  }}
+
+
+          return (
+            <View
+              key={product.id}
+              style={styles.estimateCard}
+              wrap={false}
+            >
+              <View style={styles.cardHeader} wrap={false}>
+                <View style={styles.cardHeaderLeft}>
+                  <Text style={styles.cardEyebrow}>
+                    OPENING {product.openingNumber}
+                    {'  •  '}
+                    {(product.location || 'LOCATION NOT SPECIFIED').toUpperCase()}
+                  </Text>
+
+                  <Text style={styles.cardTitle}>
+                    {product.category}
+                    {product.isMulled ? ` — ${product.unitCount || product.specs?.length || 2} Windows Mulled` : ''}
+                  </Text>
+
+                  <Text style={styles.cardSubtitle}>
+                    {estimateDimensions(product)}
+                    {'  •  '}
+                    {product.impact ? 'Impact' : 'Non-Impact'}
+
+                  </Text>
+                </View>
+
+                <View style={styles.cardHeaderRight}>
+                  <Text style={styles.cardPriceLabel}>
+                    PROJECT PRICE
+                  </Text>
+                  <Text style={styles.cardPrice}>
+                    {money(product.promotionalPrice)}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.cardBody} wrap={false}>
+                <View style={styles.cardImageArea}>
+                  <Image
+                    src={product.image ?? getProductImage(product.category)}
+                    style={styles.cardImage}
+                  />
+
+                  {product.isMulled && (
+                    <Text style={styles.cardMulled}>
+                      {product.unitCount || product.specs?.length || 1}
+                      {' WINDOWS MULLED'}
+                    </Text>
+                  )}
+                </View>
+
+                <View style={styles.cardSpecsArea}>
+                  <Text style={styles.cardSpecsHeading}>
+                    WINDOW DETAILS
+                  </Text>
+
+                  <View style={styles.cardSpecsColumns}>
+                    <View style={styles.cardSpecsColumn}>
+                      {leftDetails.map((detail, index) => (
+                        <Text
+                          key={`left-${index}`}
+                          style={styles.cardSpecLine}
+                        >
+                          {detail}
+                        </Text>
+                      ))}
+                    </View>
+
+                    <View style={styles.cardSpecsColumn}>
+                      {rightDetails.map((detail, index) => (
+                        <Text
+                          key={`right-${index}`}
+                          style={styles.cardSpecLine}
+                        >
+                          {detail}
+                        </Text>
+                      ))}
+                    </View>
+                  </View>
+                </View>
+              </View>
+
+              {productNotes.length > 0 && (
+                <View style={styles.cardNotes} wrap={false}>
+                  <Text style={styles.cardNotesTitle}>
+                    SPECIAL INSTRUCTIONS / NOTES
+                  </Text>
+
+                  {productNotes.map((note, index) => (
+                    <Text
+                      key={`note-${index}`}
+                      style={styles.cardNotesBody}
+                    >
+                      {note}
+                    </Text>
+                  ))}
+                </View>
+              )}
+
+              {product.savings > 0.005 && (
+                <View
+                  style={styles.cardPriceFooter}
+                  wrap={false}
                 >
-                  {product.unitCount}{' '}
-                  {product.category === 'Sliding Window'
-                    ? 'SLIDERS'
-                    : product.category === 'Double Hung'
-                      ? 'DH'
-                      : product.category === 'Single Hung'
-                        ? 'SH'
-                        : product.category.toUpperCase()}{' '}
-                  MULLED
-                </Text>
+                  <Text style={styles.cardRetail}>
+                    Retail: {money(product.price)}
+                  </Text>
+
+                  <Text style={styles.cardSavings}>
+                    YOU SAVE: {money(product.savings)}
+                  </Text>
+                </View>
               )}
             </View>
-
-            <View
-              style={[
-                styles.productCell,
-                styles.detailsColumn,
-              ]}
-            >
-              {productDetails(product).map((detail) => (
-                <Text
-                  key={detail}
-                  style={styles.detailsText}
-                >
-                  {detail}
-                </Text>
-              ))}
-            </View>
-
-            <View
-              style={[
-                styles.productCell,
-                styles.priceColumn,
-              ]}
-            >
-              <Text style={styles.pricingLabel}>
-                Retail Price
-              </Text>
-              <Text style={styles.retailPrice}>
-                {money(product.price)}
-              </Text>
-
-              <Text style={styles.promotionalLabel}>
-                Promotional Price
-              </Text>
-              <Text style={styles.promotionalPrice}>
-                {money(product.promotionalPrice)}
-              </Text>
-
-              <Text style={styles.savings}>
-                YOU SAVE: {money(product.savings)}
-              </Text>
-            </View>
-          </View>
-        ))}
+          )
+        })}
 
         <View style={styles.summary} wrap={false}>
           <View style={styles.summaryCounts}>
@@ -696,14 +1045,17 @@ export default function EstimatePDF({
               </Text>
             </View>
 
-            <View style={styles.summaryTotalRow}>
-              <Text style={styles.summaryTotalLabel}>
-                DISCOUNT TOTAL:
-              </Text>
-              <Text style={styles.greenValue}>
-                {money(discountTotal)}
-              </Text>
-            </View>
+            {discountTotal > 0.005 && (
+              <View style={styles.summaryTotalRow}>
+                <Text style={styles.summaryTotalLabel}>
+                  DISCOUNT TOTAL:
+                </Text>
+
+                <Text style={styles.greenValue}>
+                  {money(discountTotal)}
+                </Text>
+              </View>
+            )}
 
             <View style={styles.summaryTotalRow}>
               <Text style={styles.projectTotal}>
@@ -714,17 +1066,19 @@ export default function EstimatePDF({
               </Text>
             </View>
 
-            <Text style={{ marginTop: 3, fontSize: 6.5 }}>
-              Effective savings: {discountPercentage.toFixed(2)}%
-            </Text>
+            {discountTotal > 0.005 && (
+              <Text style={{ marginTop: 3, fontSize: 6.5 }}>
+                Effective savings: {discountPercentage.toFixed(2)}%
+              </Text>
+            )}
           </View>
         </View>
 
-        <Text style={styles.termsHeader}>
+        <Text style={styles.termsHeader} minPresenceAhead={260}>
           TERMS &amp; CONDITIONS
         </Text>
 
-        <View style={styles.termsLayout}>
+        <View style={styles.termsLayout} wrap={false}>
           <View style={styles.termsColumn}>
             <View style={styles.termBlock}>
               <Text style={styles.termTitle}>

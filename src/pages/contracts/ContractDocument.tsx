@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { calculateCoreProductPrice } from '../../services/pricingService'
+import { renderEstimateOpeningImage } from '../../utils/estimateOpeningImage'
 
 import doubleHungHouseImage from '../../assets/windows/double-hung-house.png'
 import doubleHung2Image from '../../assets/windows/double-hung-2units.png'
@@ -128,6 +129,25 @@ function getContractProductImage(product: Product) {
 }
 
 function getContractOpeningImage(line: ProductLine) {
+  if (typeof document !== 'undefined' && line.products.length > 0) {
+    const imageProducts = line.products.map((product) => ({
+      productCategory: safeString(product.productCategory),
+      configuration: safeString(product.configuration),
+      width: safeString(product.width),
+      height: safeString(product.height),
+      color: safeString(product.color),
+      exteriorColor: safeString(product.exteriorColor),
+      grids: safeString(product.grids || product.grid),
+      gridPattern: safeString(product.gridPattern),
+    }))
+    try {
+      const generated = renderEstimateOpeningImage(imageProducts)
+      if (generated) return generated
+    } catch (error) {
+      console.warn('Contract image rendering fallback:', error)
+    }
+  }
+
   const firstProduct = line.products[0]
 
   if (!firstProduct) {
@@ -181,6 +201,11 @@ type Product = {
   interiorColor?: string
   glass?: string
   glassPackage?: string
+  glassType?: string
+  glassConstruction?: string
+  lowECoating?: string
+  gasFill?: string
+  gridPattern?: string
   grid?: string
   grids?: string
   screen?: string
@@ -376,24 +401,6 @@ function formatDateTime(value: unknown) {
   }).format(date)
 }
 
-/*
- * Florida Statutes define “business day” for home-solicitation sales as
- * every calendar day except Sunday and federal holidays. This helper skips
- * Sundays. Federal-holiday handling can be added when Cronus has its final
- * legal calendar rules.
- */
-function addCancellationBusinessDays(sourceDate: Date, businessDays: number) {
-  const result = new Date(sourceDate)
-  let added = 0
-
-  while (added < businessDays) {
-    result.setDate(result.getDate() + 1)
-    if (result.getDay() !== 0) added += 1
-  }
-
-  return result
-}
-
 function readContractRecord() {
   for (const key of [
     activeCompletedContractStorageKey,
@@ -490,6 +497,17 @@ function getAddressParts(contract: ContractRecord) {
   const county = firstString(project.county, customer.county)
 
   const cityStateZip = [city, state, zipCode].filter(Boolean).join(', ')
+  const normalizedStreet = street.replace(/\s+/g, ' ').trim()
+  const normalizedSuffix = cityStateZip.replace(/\s+/g, ' ').trim()
+  const normalizedForComparison = (value: string) =>
+    value.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const suffixAlreadyIncluded = Boolean(normalizedSuffix) &&
+    normalizedForComparison(normalizedStreet).endsWith(
+      normalizedForComparison(normalizedSuffix),
+    )
+  const formatted = suffixAlreadyIncluded
+    ? normalizedStreet
+    : [normalizedStreet, normalizedSuffix].filter(Boolean).join(', ')
 
   return {
     street,
@@ -497,7 +515,7 @@ function getAddressParts(contract: ContractRecord) {
     state,
     zipCode,
     county,
-    formatted: [street, cityStateZip].filter(Boolean).join(', '),
+    formatted,
   }
 }
 
@@ -614,18 +632,23 @@ function getPaymentSummary(contract: ContractRecord, projectTotal: number) {
     payment.depositAmount,
     payment.initialPayment,
   )
-  const amountFinanced = firstNumber(
-    payment.amountFinanced,
-    payment.financedAmount,
-    payment.financeAmount,
-    payment.financedBalance,
-  )
+  const isCashPayment = method.trim().toLowerCase() === 'cash'
+  const amountFinanced = isCashPayment
+    ? 0
+    : firstNumber(
+        payment.amountFinanced,
+        payment.financedAmount,
+        payment.financeAmount,
+        payment.financedBalance,
+      )
   const tax = firstNumber(payment.tax, payment.salesTax, payment.taxAmount)
-  const balanceDue = firstNumber(
-    payment.balanceDue,
-    payment.balance,
-    projectTotal - downPayment - amountFinanced,
-  )
+  const balanceDue = isCashPayment
+    ? Math.max(0, projectTotal - downPayment)
+    : firstNumber(
+        payment.balanceDue,
+        payment.balance,
+        projectTotal - downPayment - amountFinanced,
+      )
 
   return {
     payment,
@@ -898,13 +921,37 @@ export default function ContractDocument() {
     contract.createdAt,
     new Date().toISOString(),
   )
-  const parsedExecutionDate = new Date(executionDateValue)
-  const cancellationDeadline = addCancellationBusinessDays(
-    Number.isNaN(parsedExecutionDate.getTime())
-      ? new Date()
-      : parsedExecutionDate,
-    3,
-  )
+  // Respect the cancellation deadline explicitly entered in Terms.
+  // Never calculate or silently substitute a legal deadline.
+  const termsForDeadline = safeObject(contract.terms)
+  const recordedDeadline = termsForDeadline.cancellationDeadline
+  const deadlineText =
+    typeof recordedDeadline === 'string'
+      ? recordedDeadline.trim()
+      : ''
+
+  const deadlineMatch =
+    /^(\d{4})-(\d{2})-(\d{2})$/.exec(deadlineText)
+
+  const deadlineDate = deadlineMatch
+    ? new Date(
+        Number(deadlineMatch[1]),
+        Number(deadlineMatch[2]) - 1,
+        Number(deadlineMatch[3]),
+        12,
+      )
+    : null
+
+  const cancellationDeadlineLabel =
+    deadlineDate &&
+    deadlineMatch &&
+    deadlineDate.getFullYear() === Number(deadlineMatch[1]) &&
+    deadlineDate.getMonth() === Number(deadlineMatch[2]) - 1 &&
+    deadlineDate.getDate() === Number(deadlineMatch[3])
+      ? formatDate(
+          `${deadlineMatch[1]}/${deadlineMatch[2]}/${deadlineMatch[3]}`
+        )
+      : 'Not specified'
 
   const productLines = buildProductLines(contract)
   const calculatedProductTotal = productLines.reduce(
@@ -977,14 +1024,16 @@ export default function ContractDocument() {
   const pageLien = pageCancellation + 1
   const pageProcess = pageLien + 1
   const pageTerms = pageProcess + 1
-  const pageExecution = pageTerms + 1
+  const pageAcknowledgments = pageTerms + 1
+  const pageExecution = pageAcknowledgments + 1
 
   return (
     <div className="min-h-screen bg-[#EDEBE6] text-[#252525] print:bg-white">
       <style>{`
-        @page { size: Letter; margin: 0; }
 
+        /* CRONUS_DYNAMIC_PRINT_V1: flow content onto as many physical sheets as needed. */
         @media print {
+          @page { size: letter; margin: 0.45in; }
           html, body { background: white !important; }
           html, body, #cronus-contract-document, #cronus-contract-document * {
             -webkit-print-color-adjust: exact !important;
@@ -994,31 +1043,44 @@ export default function ContractDocument() {
           #cronus-contract-document,
           #cronus-contract-document * { visibility: visible; }
           #cronus-contract-document {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
+            position: static !important;
+            width: auto !important;
+            margin: 0 !important;
+            padding: 0 !important;
           }
           .contract-toolbar { display: none !important; }
           .contract-page {
-            width: 8.5in !important;
-            height: 11in !important;
-            min-height: 11in !important;
-            max-height: 11in !important;
+            width: auto !important;
+            min-height: 0 !important;
+            height: auto !important;
+            max-height: none !important;
+            display: block !important;
+            overflow: visible !important;
             box-sizing: border-box !important;
             margin: 0 !important;
+            padding: 0 !important;
             box-shadow: none !important;
-            break-after: page;
-            page-break-after: always;
+            break-before: auto !important;
+            page-break-before: auto !important;
+            break-after: page !important;
+            page-break-after: always !important;
+            break-inside: auto !important;
+            page-break-inside: auto !important;
           }
           .contract-page:last-child {
-            break-after: auto;
-            page-break-after: auto;
+            break-after: auto !important;
+            page-break-after: auto !important;
           }
-          .avoid-break {
+          .contract-page > div:first-child,
+          .contract-page > footer,
+          .avoid-break,
+          .contract-page img,
+          .contract-page tr {
             break-inside: avoid;
             page-break-inside: avoid;
           }
+          .contract-page > div:nth-child(2) { min-height: 0 !important; }
+          .contract-page > footer { margin-top: 18px !important; }
         }
       `}</style>
 
@@ -1233,7 +1295,7 @@ export default function ContractDocument() {
             <p className="mt-3 text-[10px] font-bold uppercase leading-[1.45]">
               Buyer’s right to cancel: This is a home solicitation sale. Written
               cancellation must be delivered or postmarked before midnight of{' '}
-              {formatDate(cancellationDeadline)}. See the attached Notice of
+              {cancellationDeadlineLabel}. See the attached Notice of
               Cancellation.
             </p>
           </div>
@@ -1328,11 +1390,13 @@ export default function ContractDocument() {
                       {line.openingImpact ? 'YES' : 'NO'}
                     </ContractTableCell>
                     <ContractTableCell>
-                      {firstString(
-                        line.product.glassPackage,
-                        line.product.glass,
-                        'Not specified',
-                      )}
+                      {[
+                        line.product.glassConstruction,
+                        line.product.glassType,
+                        line.product.lowECoating,
+                        line.product.gasFill,
+                      ].map(safeString).filter(Boolean).join(' / ') ||
+                        firstString(line.product.glassPackage, line.product.glass, 'Not specified')}
                     </ContractTableCell>
                     <ContractTableCell>
                       {firstString(
@@ -1482,12 +1546,16 @@ export default function ContractDocument() {
                   >
                     <div className="mb-3 border-b border-[#D8D3C8] pb-2">
                       <p className="text-[8px] font-bold uppercase tracking-[0.16em] text-[#8D7548]">
-                        Unit {unitLetter}
+                        {line.isMulled && line.products.length > 1
+                          ? `Unit ${unitLetter}`
+                          : 'Opening'}
                       </p>
                       <p className="mt-1 text-[12px] font-semibold text-[#262626]">
                         {firstString(
                           product.openingNumber,
-                          `${line.openingNumber}${unitLetter}`,
+                          line.isMulled && line.products.length > 1
+                            ? `${line.openingNumber}${unitLetter}`
+                            : line.openingNumber,
                         )}
                       </p>
                     </div>
@@ -1544,14 +1612,23 @@ export default function ContractDocument() {
                     />
                     <FieldLine
                       label="Glass Type"
-                      value={firstString(product.glass)}
+                      value={firstString(product.glassType, product.glass)}
                     />
                     <FieldLine
                       label="Glass Package"
                       value={firstString(
+                        product.glassConstruction,
                         product.glassPackage,
                         product.glass,
                       )}
+                    />
+                    <FieldLine
+                      label="Low-E Coating"
+                      value={firstString(product.lowECoating, 'Not specified')}
+                    />
+                    <FieldLine
+                      label="Gas Fill"
+                      value={firstString(product.gasFill, 'Not specified')}
                     />
                     <FieldLine
                       label="Grids"
@@ -1691,6 +1768,28 @@ export default function ContractDocument() {
               />
               <FieldLine label="Lender" value={payment.financingCompany} />
             </InformationBlock>
+          </div>
+
+          <div className="mt-4 rounded-lg border border-[#AFA99D] px-4 py-3">
+            <p className="mb-2 text-[9px] font-bold uppercase tracking-[0.12em]">
+              Deposit and Payment Details
+            </p>
+            <div className="grid grid-cols-2 gap-x-5 gap-y-1">
+              <FieldLine
+                label="Deposit Method"
+                value={firstString(payment.payment.depositMethod)}
+              />
+              <FieldLine
+                label="Payment Status"
+                value={firstString(payment.payment.paymentStatus)}
+              />
+            </div>
+            <div className="mt-1">
+              <FieldLine
+                label="Payment Notes"
+                value={firstString(payment.payment.notes, payment.payment.paymentNotes)}
+              />
+            </div>
           </div>
 
           <div className="mt-6 overflow-hidden rounded-lg border border-[#AFA99D]">
@@ -1876,19 +1975,19 @@ export default function ContractDocument() {
 
           <p className="mt-4 border-b border-[#444444] pb-3 text-center text-[12px] font-semibold">
             You, the buyer(s), may cancel this transaction before midnight of{' '}
-            {formatDate(cancellationDeadline)}.
+            {cancellationDeadlineLabel}.
           </p>
 
           <div className="mt-5 grid grid-cols-2 divide-x divide-dashed divide-[#BDB7AC]">
             <CancellationCopy
               copyLabel="Buyer Copy"
               transactionDate={executionDateValue}
-              cancellationDeadline={cancellationDeadline}
+              cancellationDeadlineLabel={cancellationDeadlineLabel}
             />
             <CancellationCopy
               copyLabel="Seller Copy"
               transactionDate={executionDateValue}
-              cancellationDeadline={cancellationDeadline}
+              cancellationDeadlineLabel={cancellationDeadlineLabel}
             />
           </div>
         </ContractPage>
@@ -2103,6 +2202,93 @@ export default function ContractDocument() {
           </div>
         </ContractPage>
 
+
+        <ContractPage
+          pageNumber={pageAcknowledgments}
+          title="Customer Acknowledgments Record"
+          contractNumber={contractNumber}
+        >
+          <CompanyHeader />
+
+          <div className="mt-5 rounded-lg border border-[#AFA99D] p-4 text-[9px] leading-[1.5]">
+            This page records the customer's selections and initials entered
+            during the contract review. It does not replace the applicable
+            cancellation, construction lien, or other statutory notices.
+          </div>
+
+          <div className="mt-5 grid grid-cols-2 gap-4">
+            <InformationBlock title="Cancellation Notice">
+              <FieldLine label="Notice Received" value={humanBoolean(terms.cancellationNoticeReceived)} />
+              <FieldLine label="Cancellation Deadline" value={cancellationDeadlineLabel} />
+              <FieldLine label="Customer Initials" value={safeString(terms.cancellationCustomerInitials) || 'Not recorded'} />
+            </InformationBlock>
+
+            <InformationBlock title="Construction Lien">
+              <FieldLine label="Notice Received" value={humanBoolean(terms.lienNoticeReceived)} />
+              <FieldLine label="Customer Initials" value={safeString(terms.lienCustomerInitials) || 'Not recorded'} />
+              <FieldLine label="General Terms Accepted" value={humanBoolean(terms.contractTermsAccepted)} />
+            </InformationBlock>
+          </div>
+
+          <div className="mt-4">
+            <InformationBlock title="Cancellation Delivery Instructions">
+              <FieldLine label="Recorded Method" value={safeString(terms.cancellationDeliveryMethod) || 'Not recorded'} />
+            </InformationBlock>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-4">
+            <InformationBlock title="Notice of Commencement">
+              <FieldLine label="NOC Required" value={humanBoolean(terms.noticeOfCommencementRequired)} />
+              <FieldLine label="NOC Acknowledged" value={humanBoolean(terms.noticeOfCommencementAcknowledged)} />
+              <FieldLine label="NOC Status" value={safeString(terms.noticeOfCommencementStatus) || 'Not recorded'} />
+              <FieldLine label="Customer Initials" value={safeString(terms.noticeOfCommencementCustomerInitials) || 'Not recorded'} />
+            </InformationBlock>
+
+            <InformationBlock title="Project Responsibilities">
+              <FieldLine label="Permit Responsibility" value={humanBoolean(terms.permitResponsibilityAcknowledged)} />
+              <FieldLine label="HOA Responsibility" value={humanBoolean(terms.hoaResponsibilityAcknowledged)} />
+              <FieldLine label="Property Access" value={humanBoolean(terms.propertyAccessAcknowledged)} />
+            </InformationBlock>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-4">
+            <InformationBlock title="Payment Acknowledgments">
+              <FieldLine label="Payment Terms" value={humanBoolean(terms.paymentTermsAcknowledged)} />
+              <FieldLine label="Financing Terms" value={humanBoolean(terms.financingTermsAcknowledged)} />
+              <FieldLine label="Financing Initials" value={safeString(terms.financingCustomerInitials) || 'Not recorded'} />
+            </InformationBlock>
+
+            <InformationBlock title="Installation Conditions">
+              <FieldLine label="Change Orders" value={humanBoolean(terms.changeOrderTermsAcknowledged)} />
+              <FieldLine label="Concealed Conditions" value={humanBoolean(terms.concealedConditionsAcknowledged)} />
+              <FieldLine label="Scheduling and Delays" value={humanBoolean(terms.schedulingTermsAcknowledged)} />
+              <FieldLine label="Warranty Terms" value={humanBoolean(terms.warrantyTermsAcknowledged)} />
+            </InformationBlock>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-4">
+            <InformationBlock title="Optional Authorizations">
+              <FieldLine label="Documentation Photos" value={humanBoolean(terms.photoAuthorization)} />
+              <FieldLine label="Marketing Authorization" value={humanBoolean(terms.marketingAuthorization)} />
+            </InformationBlock>
+
+            <InformationBlock title="Acknowledgment Summary">
+              <FieldLine label="Required Acknowledgments Complete" value={humanBoolean(terms.requiredAcknowledgmentsComplete)} />
+              <FieldLine label="Completed" value={safeString(terms.completedAcknowledgments) || 'Not recorded'} />
+              <FieldLine label="Total Required" value={safeString(terms.totalAcknowledgments) || 'Not recorded'} />
+            </InformationBlock>
+          </div>
+
+          <div className="mt-4 rounded-lg border border-[#AFA99D] p-4">
+            <p className="mb-2 text-[9px] font-bold uppercase tracking-[0.12em]">
+              Additional Contract Terms
+            </p>
+            <p className="whitespace-pre-wrap break-words text-[9px] leading-[1.5]">
+              {safeString(terms.additionalTerms) || 'None recorded'}
+            </p>
+          </div>
+        </ContractPage>
+
         <ContractPage
           pageNumber={pageExecution}
           title="Contract Execution"
@@ -2115,6 +2301,35 @@ export default function ContractDocument() {
             customer information, project address, all product specifications,
             impact designation, glass, colors, grids, screens, prices, discounts,
             payment terms, notices and terms contained in this contract package.
+          </div>
+
+          <div className="mt-5 rounded-lg border border-[#AFA99D] p-4">
+            <p className="mb-3 text-[9px] font-bold uppercase tracking-[0.12em]">
+              Customer Photo Authorizations
+            </p>
+            <div className="grid grid-cols-2 gap-4">
+              <FieldLine
+                label="Project Documentation Photos"
+                value={
+                  typeof terms.photoAuthorization === 'boolean'
+                    ? terms.photoAuthorization ? 'Yes' : 'No'
+                    : 'Not recorded'
+                }
+              />
+              <FieldLine
+                label="Marketing Authorization"
+                value={
+                  typeof terms.marketingAuthorization === 'boolean'
+                    ? terms.marketingAuthorization ? 'Yes' : 'No'
+                    : 'Not recorded'
+                }
+              />
+            </div>
+            <p className="mt-3 text-[8px] leading-[1.5] text-[#555555]">
+              Project documentation and marketing permissions are
+              separate authorizations. Marketing permission does
+              not authorize disclosure of private customer information.
+            </p>
           </div>
 
           <div className="mt-8 grid grid-cols-2 gap-6">
@@ -2206,7 +2421,11 @@ function ContractPage({
   children: ReactNode
 }) {
   return (
-    <section className="contract-page relative mx-auto mb-8 flex min-h-[11in] w-[8.5in] flex-col bg-white px-[0.48in] pb-[0.42in] pt-[0.42in] shadow-xl print:mb-0">
+    <section className={`contract-page ${
+      title.startsWith('Opening ') ? 'contract-page--product' :
+      title === 'Customer Acknowledgments Record' ? 'contract-page--acknowledgments' :
+      title === 'Contract Execution' ? 'contract-page--execution' : ''
+    } relative mx-auto mb-8 flex min-h-[11in] w-[8.5in] flex-col bg-white px-[0.48in] pb-[0.42in] pt-[0.42in] shadow-xl print:mb-0`}>
       <div className="mb-4 flex items-center justify-between border-b-2 border-[#222222] pb-3">
         <div className="flex items-center gap-3">
           <StoryLogo className="h-[72px] w-[135px] shrink-0 object-left" />
@@ -2575,11 +2794,11 @@ function ProductImage({
 function CancellationCopy({
   copyLabel,
   transactionDate,
-  cancellationDeadline,
+  cancellationDeadlineLabel,
 }: {
   copyLabel: string
   transactionDate: string
-  cancellationDeadline: Date
+  cancellationDeadlineLabel: string
 }) {
   return (
     <div className="px-4 first:pl-0 last:pr-0">
@@ -2596,7 +2815,7 @@ function CancellationCopy({
         <p>
           Date of Transaction: {formatDate(transactionDate)}. You may cancel
           this transaction, without any penalty or obligation, before midnight
-          of {formatDate(cancellationDeadline)} or the third business day after
+          of {cancellationDeadlineLabel} or the third business day after
           the date of this transaction, whichever date is later.
         </p>
         <p>
@@ -2633,7 +2852,7 @@ function CancellationCopy({
           <p>Email: {company.email}</p>
         </div>
         <p className="font-black uppercase">
-          Not later than midnight of {formatDate(cancellationDeadline)} or the
+          Not later than midnight of {cancellationDeadlineLabel} or the
           third business day after the date of this transaction, whichever date
           is later.
         </p>
