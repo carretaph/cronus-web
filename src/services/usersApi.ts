@@ -1,3 +1,5 @@
+import { getAuthorizationHeaders } from '../auth/auth'
+
 export type UserRole =
   | 'ADMIN'
   | 'MANAGER'
@@ -78,7 +80,7 @@ async function readError(
 
 export async function getUsers():
   Promise<ApiUser[]> {
-  const response = await fetch(USERS_URL)
+  const response = await fetch(USERS_URL, { headers: getAuthorizationHeaders() })
 
   if (!response.ok) {
     throw new Error(
@@ -99,6 +101,7 @@ export async function createUser(
       headers: {
         'Content-Type':
           'application/json',
+      ...getAuthorizationHeaders(),
       },
       body: JSON.stringify(payload),
     },
@@ -124,6 +127,7 @@ export async function updateUser(
       headers: {
         'Content-Type':
           'application/json',
+      ...getAuthorizationHeaders(),
       },
       body: JSON.stringify(payload),
     },
@@ -145,6 +149,7 @@ export async function deleteUser(
     `${USERS_URL}/${id}`,
     {
       method: 'DELETE',
+        headers: getAuthorizationHeaders(),
     },
   )
 
