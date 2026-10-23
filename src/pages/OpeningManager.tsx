@@ -172,6 +172,7 @@ export type Opening = {
   location: string
   locationDetail: string
   isMulled: boolean
+  alignment?: 'Top' | 'Bottom'
   unitCount: number
   impact: boolean
   isActive?: boolean
@@ -1490,6 +1491,7 @@ export default function OpeningManager({
                                         <MulledWindowThumbnail
                                           products={opening.products}
                                           openingNumber={opening.openingNumber}
+                    alignment={opening.alignment ?? 'Bottom'}
                                         />
                                       ) : opening.products.length === 1 &&
                                       opening.products[0]?.productCategory === 'Sliding Window' &&
@@ -1531,7 +1533,7 @@ export default function OpeningManager({
         height={opening.products[0].height}
       />
     ) : opening.products.length === 1 && (opening.products[0]?.productCategory === 'Double Hung' || opening.products[0]?.productCategory === 'Single Hung') && !opening.isMulled ? (
-<DualHungThumbnail color={opening.products[0].color} interiorColor={opening.products[0].interiorColor} exteriorColor={opening.products[0].exteriorColor} grids={opening.products[0].grids} gridPattern={opening.products[0].gridPattern} width={opening.products[0].width} height={opening.products[0].height} />
+<DualHungThumbnail productCategory={opening.products[0].productCategory as 'Single Hung' | 'Double Hung'} color={opening.products[0].color} interiorColor={opening.products[0].interiorColor} exteriorColor={opening.products[0].exteriorColor} grids={opening.products[0].grids} gridPattern={opening.products[0].gridPattern} width={opening.products[0].width} height={opening.products[0].height} />
 ) : (
 <img
                                         src={getOpeningImage(opening)}
@@ -1632,15 +1634,19 @@ export default function OpeningManager({
           {/* CRONUS_DH_SINGLE_UNIFIED_V1 */}
           {!opening.isMulled &&
             opening.products.length === 1 &&
-            ['Double Hung', 'Single Hung'].includes(opening.products[0]?.productCategory || '') && (
+            ['Double Hung', 'Single Hung', 'Casement'].includes(opening.products[0]?.productCategory || '') && (
               <button
                 type="button"
                 onClick={() => {
                   setSelectedOpeningId(opening.id)
                   requestAnimationFrame(() => {
-                    const target = document.querySelector(
-                      `[data-dh-mulled-preview="${opening.id}"]`
-                    ) as HTMLButtonElement | null
+                    const isCasement =
+                        opening.products[0]?.productCategory === 'Casement'
+                      const target = document.querySelector(
+                        isCasement
+                          ? `[data-mulled-preview="${opening.id}"]`
+                          : `[data-dh-mulled-preview="${opening.id}"]`
+                      ) as HTMLButtonElement | null
                     target?.click()
                   })
                 }}
@@ -1689,7 +1695,7 @@ export default function OpeningManager({
           target?.click()
         })
       }}
-      className="rounded-lg border border-[#8E7854] bg-[#F4EFE4] px-3 py-2 text-xs font-semibold text-[#8E7854] hover:bg-[#EAE0CA]"
+      className="rounded-lg border border-[#8E7854] bg-[#8E7854] px-3 py-2 text-xs font-semibold text-white hover:bg-[#756344]"
     >
       Mulled Designer ({opening.products.length} units)
     </button>
@@ -1921,6 +1927,12 @@ export default function OpeningManager({
                                           }
                                           product={product}
                                           siblingProducts={opening.products}
+                                            alignment={opening.alignment}
+                                            onAlignmentChange={(id, value) =>
+                                              setOpenings(current => current.map(item =>
+                                                item.id === id ? { ...item, alignment: value } : item
+                                              ))
+                                            }
                                           openingNumber={opening.openingNumber}
                                           impact={
                                             opening.impact
@@ -2231,6 +2243,8 @@ function PriceLine({
 }
 
 type ProductEditorProps = {
+  alignment?: 'Top' | 'Bottom'
+  onAlignmentChange: (id: string, value: 'Top' | 'Bottom') => void
   siblingProducts: OpeningProduct[]
   openingNumber: string | number
   openingId: string
@@ -2246,6 +2260,8 @@ type ProductEditorProps = {
 }
 
 function ProductEditor({
+  alignment,
+  onAlignmentChange,
   siblingProducts,
   openingNumber,
   openingId,
@@ -2316,7 +2332,7 @@ function ProductEditor({
         height={product.height}
       />
     ) : (product.productCategory === 'Double Hung' || product.productCategory === 'Single Hung') ? (
-<DualHungThumbnail color={product.color} interiorColor={product.interiorColor} exteriorColor={product.exteriorColor} grids={product.grids} gridPattern={product.gridPattern} width={product.width} height={product.height} />
+<DualHungThumbnail productCategory={product.productCategory as 'Single Hung' | 'Double Hung'} color={product.color} interiorColor={product.interiorColor} exteriorColor={product.exteriorColor} grids={product.grids} gridPattern={product.gridPattern} width={product.width} height={product.height} />
 ) : (
 <img
                 src={getProductImage(product)}
@@ -2342,10 +2358,15 @@ function ProductEditor({
                 ) && (
                   <button
                     type="button"
-                    onClick={() => setPreviewOpen(true)}
-                    className="mt-3 rounded-lg bg-[#8E7854] px-4 py-2 text-sm font-semibold text-white hover:bg-[#756344]"
+                    data-casement-single-preview={
+                        product.productCategory === 'Casement'
+                          ? openingId
+                          : undefined
+                      }
+                      onClick={() => setPreviewOpen(true)}
+                    className={product.productCategory === 'Casement' ? "hidden" : "mt-3 rounded-lg bg-[#8E7854] px-4 py-2 text-sm font-semibold text-white hover:bg-[#756344]"}
                   >
-                    Preview Window
+                    {product.productCategory === 'Casement' ? 'Casement Designer' : 'Preview Window'}
                   </button>
                 )}
 
@@ -2366,7 +2387,9 @@ function ProductEditor({
                   )}
 
 {product.productCategory === 'Casement' &&
-      siblingProducts.length > 1 &&
+      siblingProducts.length >= 1 &&
+      siblingProducts.length <= 3 &&
+      siblingProducts.every(p => p.productCategory === 'Casement') &&
       siblingProducts[0]?.id === product.id && (
         <button
           type="button"
@@ -2560,10 +2583,12 @@ function ProductEditor({
                   return <Designer
                   products={siblingProducts}
                   openingNumber={openingNumber}
+                  initialAlignment={alignment ?? 'Bottom'}
                   {...(siblingProducts[0].productCategory === 'Single Hung'
                     ? { pricingProducts }
                     : {})}
-                  onApply={updates => {
+                  onApply={(updates, selectedAlignment) => {
+                    onAlignmentChange(openingId, selectedAlignment)
                     updates.forEach(update => {
 
                         // CRONUS_DH_PRODUCT_CONFIGURATION_V2
@@ -2646,7 +2671,7 @@ function ProductEditor({
           )}
 
 {mulledPreviewOpen &&
-        siblingProducts.length > 1 &&
+        siblingProducts.length >= 1 &&
         siblingProducts.length <= 3 &&
         siblingProducts.every(
           p => p.productCategory === 'Casement'
@@ -2655,12 +2680,12 @@ function ProductEditor({
             className="fixed inset-0 z-[210] flex items-center justify-center bg-black/70 p-4"
             role="dialog"
             aria-modal="true"
-            aria-label="Mulled Casement Preview"
+            aria-label={siblingProducts.length === 1 ? 'Casement Designer' : 'Mulled Casement Designer'}
           >
             <div className="max-h-[95vh] w-full max-w-[1450px] overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
               <div className="mb-4 flex items-center justify-between gap-4">
                 <h2 className="text-xl font-semibold text-[#444]">
-                  Mulled Casement Preview
+                  {siblingProducts.length === 1 ? 'Casement Designer' : 'Mulled Casement Designer'}
                 </h2>
                 <button
                   type="button"
@@ -2672,8 +2697,32 @@ function ProductEditor({
               </div>
 
               <MulledCasementPreview
+                  initialAlignment={alignment ?? 'Bottom'}
                 products={siblingProducts}
                 openingNumber={openingNumber}
+                  onApply={(updates, selectedAlignment) => {
+                    onAlignmentChange(openingId, selectedAlignment)
+                    updates.forEach(unit => {
+                      const fields = [
+                        'width', 'height', 'configuration',
+                        'color', 'interiorColor', 'exteriorColor',
+                        'grids', 'gridPattern', 'supplier',
+                        'manufacturer', 'material', 'productLine',
+                        'series', 'model', 'glassConstruction',
+                        'gasFill', 'lowECoating',
+                          'glassType', 'tinted', 'privacyGlass',
+                          'tempered', 'screen', 'privacyGlassPattern'
+                      ] as const
+
+                      fields.forEach(field => {
+                        const value = unit[field]
+                        if (value !== undefined) {
+                          onChange(openingId, unit.id, field, value)
+                        }
+                      })
+                    })
+                    setMulledPreviewOpen(false)
+                  }}
               />
             </div>
           </div>
@@ -2683,12 +2732,12 @@ function ProductEditor({
           className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Casement Window Preview"
+          aria-label="Casement Designer"
         >
           <div className="max-h-[95vh] w-full max-w-[1450px] overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
             <div className="mb-4 flex items-center justify-between gap-4">
               <h2 className="text-xl font-semibold text-[#444444]">
-                Casement Window Preview
+                Casement Designer
               </h2>
               <button
                 type="button"
@@ -2706,6 +2755,15 @@ function ProductEditor({
                 grids: product.grids,
                 gridPattern: product.gridPattern,
                 configuration: product.configuration,
+                  supplier: product.supplier,
+                  manufacturer: product.manufacturer,
+                  material: product.material,
+                  productLine: product.productLine,
+                  series: product.series,
+                  model: product.model,
+                  glassConstruction: product.glassConstruction,
+                  gasFill: product.gasFill,
+                  lowECoating: product.lowECoating,
               }}
               onApply={changes => {
                 onChange(openingId, product.id, 'configuration', changes.configuration)
@@ -2714,7 +2772,17 @@ function ProductEditor({
                 onChange(openingId, product.id, 'exteriorColor', changes.exteriorColor as typeof product.color)
                 onChange(openingId, product.id, 'grids', changes.grids as typeof product.grids)
                 onChange(openingId, product.id, 'gridPattern', changes.gridPattern)
-                setPreviewOpen(false)
+                
+                  onChange(openingId, product.id, 'supplier', changes.supplier || 'ABC Supply')
+                  onChange(openingId, product.id, 'manufacturer', changes.manufacturer || 'PGT')
+                  onChange(openingId, product.id, 'material', changes.material || 'Vinyl')
+                  onChange(openingId, product.id, 'productLine', changes.productLine || '')
+                  onChange(openingId, product.id, 'series', changes.series || '')
+                  onChange(openingId, product.id, 'model', changes.model || '')
+                  onChange(openingId, product.id, 'glassConstruction', changes.glassConstruction)
+                  onChange(openingId, product.id, 'gasFill', changes.gasFill)
+                  onChange(openingId, product.id, 'lowECoating', changes.lowECoating)
+setPreviewOpen(false)
               }}
             />
           </div>

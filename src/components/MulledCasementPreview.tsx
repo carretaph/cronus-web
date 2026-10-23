@@ -1,3 +1,5 @@
+import './cronus-live-designer.css'
+// CRONUS LIVE DESIGNER: LOCAL V1
 import { useState, useId } from 'react'
 
 type Unit = {
@@ -9,11 +11,31 @@ type Unit = {
   interiorColor?: string
   exteriorColor?: string
   gridPattern: string
+  width?: string
+  height?: string
+  grids?: string
+  supplier?: string
+  manufacturer?: string
+  material?: string
+  productLine?: string
+  series?: string
+  model?: string
+  glassConstruction?: string
+  gasFill?: string
+  lowECoating?: string
+  glassType?: string
+  tinted?: string
+  privacyGlass?: string
+  tempered?: string
+  screen?: string
+  privacyGlassPattern?: string
 }
 
 type Props = {
   products: Unit[]
   openingNumber: string | number
+  initialAlignment?: 'Top' | 'Bottom'
+  onApply: (updates: Unit[], alignment: 'Top' | 'Bottom') => void
 }
 
 type Side = 'Interior' | 'Exterior'
@@ -50,32 +72,68 @@ function WindowAssembly({
   side,
   opening,
   selectedIds,
+alignment,
 }: {
   products: Unit[]
   side: Side
   opening: number
   selectedIds: string[]
+alignment: 'Bottom' | 'Top'
 }) {
   const rawId = useId().replace(/:/g, '')
   const count = products.length
 
-  const panelW = 230
-  const panelH = 350
+
+  // CRONUS_CASEMENT_PROPORTIONS_V6
   const mullion = 16
   const padding = 25
-
-  const totalW =
-    count * panelW +
-    (count - 1) * mullion +
-    padding * 2
-
-  const totalH = 445
   const top = 34
 
   const displayed =
-    side === 'Interior'
-      ? [...products].reverse()
-      : products
+    side === 'Interior' ? [...products].reverse() : products
+
+  const dimension = (value: string | undefined, fallback: number) => {
+    const n = parseFloat(String(value ?? ''))
+    return Number.isFinite(n) && n > 0 ? n : fallback
+  }
+
+  const measurements = displayed.map(p => ({
+    width: dimension(p.width, 36),
+    height: dimension(p.height, 60),
+  }))
+
+  const tallest = Math.max(1, ...measurements.map(p => p.height))
+  const factor = 350 / tallest
+
+  const panels = measurements.map(p => ({
+    width: p.width * factor,
+    height: p.height * factor,
+  }))
+
+  const totalPanelHeight = Math.max(
+    1, ...panels.map(p => p.height)
+  )
+
+  const positions: number[] = []
+  let cursor = padding
+
+  panels.forEach(p => {
+    positions.push(cursor)
+    cursor += p.width + mullion
+  })
+
+  const panelTop = (i: number) =>
+    top + (alignment === 'Bottom'
+      ? totalPanelHeight - panels[i].height
+      : 0)
+
+  const totalPanelWidth =
+    panels.reduce((sum, p) => sum + p.width, 0) +
+    Math.max(0, count - 1) * mullion
+
+  const totalW = totalPanelWidth + padding * 2
+  const totalH = totalPanelHeight + 95
+
 
   const scene =
     side === 'Interior'
@@ -89,7 +147,7 @@ function WindowAssembly({
           {side} View
         </span>
         <span className="text-xs text-[#8E7854]">
-          {count} joined units
+          {count === 1 ? '1 window' : `${count} joined units`}
         </span>
       </div>
 
@@ -97,7 +155,7 @@ function WindowAssembly({
         <svg
           viewBox={`0 0 ${totalW} ${totalH}`}
           className="mx-auto block w-full"
-          style={{ maxWidth: count === 2 ? 850 : 1120 }}
+          style={{ maxWidth: count === 1 ? 340 : count === 2 ? 850 : 1120 }}
           role="img"
           aria-label={`${side} view of ${count} joined casement windows`}
         >
@@ -116,10 +174,10 @@ function WindowAssembly({
               {displayed.map((p, i) => (
                 <rect
                   key={p.id}
-                  x={padding + i * (panelW + mullion) + 13}
-                  y={top + 13}
-                  width={panelW - 26}
-                  height={panelH - 26}
+                  x={positions[i] + 13}
+                  y={panelTop(i) + 13}
+                  width={Math.max(1, panels[i].width - 26)}
+                  height={Math.max(1, panels[i].height - 26)}
                 />
               ))}
             </clipPath>
@@ -135,7 +193,7 @@ function WindowAssembly({
             x={padding - 10}
             y={top - 10}
             width={totalW - 2 * padding + 20}
-            height={panelH + 20}
+            height={totalPanelHeight + 20}
             fill="#B9B2A8"
             opacity=".28"
           />
@@ -146,13 +204,16 @@ function WindowAssembly({
               x={padding}
               y={top}
               width={totalW - 2 * padding}
-              height={panelH}
+              height={totalPanelHeight}
               preserveAspectRatio="xMidYMid slice"
             />
           </g>
 
           {displayed.map((p, i) => {
-            const x = padding + i * (panelW + mullion)
+            const x = positions[i]
+              const panelW = panels[i].width
+              const panelH = panels[i].height
+              const top = panelTop(i)
 
             const rawColor =
               side === 'Interior'
@@ -250,6 +311,27 @@ function WindowAssembly({
                     stroke={finish.dark}
                     strokeWidth="4"
                   />
+
+                  {/* CRONUS_CASEMENT_PRIVACY_MOVING_SASH: effect follows the moving glass only. */}
+{p.privacyGlass === 'Yes' && (() => {
+                     const kind = p.privacyGlassPattern || 'Obscure (P516)'
+                     const glassW = Math.max(1, sashWidth - 26)
+                     const glassH = Math.max(1, sashHeight - 26)
+                     const frost = kind === 'White Interlayer (Frost)'
+                     return (
+                       <g pointerEvents="none">
+                         <rect x={13} y={13} width={glassW} height={glassH}
+                           fill={frost ? '#F2F3F2' : '#D9E9EB'}
+                           opacity={frost ? 0.91 : kind === 'Custom' ? 0.30 : 0.78} />
+                         {kind === 'Rain' && Array.from({ length: 18 }, (_, j) => (
+                           <path key={j}
+                             d={`M${13 + j * glassW / 18} 13 q-4 28 0 56 t0 75 t0 90 t0 120`}
+                             fill="none" stroke="#FFFFFF" strokeWidth="2" opacity=".24" />
+                         ))}
+                       </g>
+                     )
+                   })()}
+
 
                   <rect
                     x="6"
@@ -354,10 +436,7 @@ function WindowAssembly({
           {Array.from(
             { length: count - 1 },
             (_, i) => {
-              const x =
-                padding +
-                (i + 1) * panelW +
-                i * mullion
+              const x = positions[i] + panels[i].width
 
               return (
                 <g key={i}>
@@ -365,7 +444,7 @@ function WindowAssembly({
                     x={x}
                     y={top - 2}
                     width={mullion}
-                    height={panelH + 4}
+                    height={totalPanelHeight + 4}
                     fill="#C8C2B8"
                     stroke="#89847C"
                     strokeWidth="1"
@@ -374,7 +453,7 @@ function WindowAssembly({
                     x1={x + mullion / 2}
                     x2={x + mullion / 2}
                     y1={top}
-                    y2={top + panelH}
+                    y2={top + totalPanelHeight}
                     stroke="#FFFFFF"
                     strokeOpacity=".65"
                     strokeWidth="2"
@@ -388,7 +467,7 @@ function WindowAssembly({
             x={padding - 4}
             y={top - 4}
             width={totalW - 2 * padding + 8}
-            height={panelH + 8}
+            height={totalPanelHeight + 8}
             fill="none"
             stroke="#A9A49B"
             strokeWidth="7"
@@ -402,14 +481,28 @@ function WindowAssembly({
 export default function MulledCasementPreview({
   products,
   openingNumber,
+  initialAlignment = 'Bottom',
+  onApply,
 }: Props) {
-  const units = products.slice(0, 3)
+  const [units, setUnits] = useState<Unit[]>(() =>
+    products.slice(0, 3).map(p => ({ ...p }))
+  )
+
+  const updateUnit = (id: string, field: keyof Unit, value: string) => {
+    setUnits(previous =>
+      previous.map(unit =>
+        unit.id === id ? { ...unit, [field]: value } : unit
+      )
+    )
+  }
 
   const [selection, setSelection] = useState('All')
   const [view, setView] = useState<
     'Interior' | 'Exterior' | 'Both'
   >('Both')
-  const [opening, setOpening] = useState(0)
+  const [opening, setOpening] = useState(45)
+  const [alignment, setAlignment] =
+    useState<'Bottom' | 'Top'>(initialAlignment)
 
   const allLabel =
     units.length === 2 ? 'Both' : 'All'
@@ -424,10 +517,7 @@ export default function MulledCasementPreview({
           )
           .map(p => p.id)
 
-  const sides: Side[] =
-    view === 'Both'
-      ? ['Interior', 'Exterior']
-      : [view]
+  const sides: Side[] = ['Interior', 'Exterior']
 
   const buttonClass = (active: boolean) =>
     `rounded-lg border px-4 py-2 text-sm font-semibold transition ${
@@ -437,20 +527,20 @@ export default function MulledCasementPreview({
     }`
 
   return (
-    <div className="space-y-5">
-      <div className="rounded-xl bg-[#F8F6F1] p-4">
+    <div className="cronus-live-designer">
+      <div className="cronus-live-header rounded-xl bg-[#F8F6F1] p-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-[#9A8258]">
               Story Windows & Doors
             </p>
             <h3 className="mt-1 text-xl font-semibold text-[#333]">
-              Opening {openingNumber} · Mulled Casement
+              Opening {openingNumber} · {units.length === 1 ? 'Casement' : 'Mulled Casement'}
             </h3>
           </div>
 
           <span className="rounded-full border border-[#D8D4CB] bg-white px-4 py-2 text-xs font-medium text-[#777]">
-            {units.length} joined units
+            {units.length === 1 ? '1 window' : `${units.length} joined units`}
           </span>
         </div>
 
@@ -498,7 +588,7 @@ export default function MulledCasementPreview({
         </div>
       </div>
 
-      <div className="rounded-xl border border-[#E6E1D8] bg-white px-5 py-4">
+      <div className="cronus-live-operation rounded-xl border border-[#E6E1D8] bg-white px-5 py-4">
         <div className="mb-3 flex items-center justify-between">
           <span className="text-sm font-semibold text-[#514638]">
             Casement Opening
@@ -537,7 +627,39 @@ export default function MulledCasementPreview({
         </div>
       </div>
 
-      <div className="grid gap-4">
+
+        
+        {units.length > 1 && (
+        <div className="rounded-xl border border-[#E6E1D8] bg-white px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-[#514638]">
+                Window Alignment
+              </p>
+              <p className="text-xs text-[#888]">
+                Choose alignment when window heights differ
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(['Bottom', 'Top'] as const).map(option => (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => setAlignment(option)}
+                  className={buttonClass(alignment === option)}
+                >
+                  {option} Aligned
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        )}
+
+{/* CRONUS_CASEMENT_MODERN_LAYOUT_V3 */}
+        <div className="cronus-live-body">
+          <div className="cronus-live-preview">
+      <div className="cronus-live-views">
         {sides.map(side => (
           <WindowAssembly
             key={side}
@@ -545,13 +667,287 @@ export default function MulledCasementPreview({
             side={side}
             opening={opening}
             selectedIds={selectedIds}
+              alignment={alignment}
           />
         ))}
       </div>
+          </div>
+
+          <aside className="cronus-live-config">
+            <h4 className="mb-3 text-sm font-semibold text-[#514638]">
+              WINDOW CONFIGURATION
+            </h4>
+
+              {/* CRONUS_CASEMENT_DH_DESIGN_V1 */}
+              
+              <p className="mb-4 text-xs text-[#888]">
+                Configure each casement window independently.
+                Product availability must be verified with PGT.
+              </p>
+
+<div className={`grid grid-cols-1 gap-4 ${units.length === 2 ? 'md:grid-cols-2' : units.length === 3 ? 'md:grid-cols-2 xl:grid-cols-3' : ''}`}>
+                
+
+                {units.map((unit, index) => {
+                  const letter = String.fromCharCode(65 + index)
+
+                  const inputClass =
+                    "mt-1 w-full rounded-lg border border-[#DDD9D0] bg-white p-2 text-sm"
+
+                  const setField = (field: keyof Unit, value: string) =>
+                    updateUnit(unit.id, field, value)
+
+                  const selectField = (
+                    field: keyof Unit,
+                    label: string,
+                    values: string[],
+                    fallback = ""
+                  ) => {
+                    const current = String(unit[field] || fallback)
+                    const choices = Array.from(
+                      new Set([...values, ...(current && !values.includes(current) ? [current] : [])])
+                    )
+
+                    return (
+                      <label className="block text-xs font-medium text-[#555]">
+                        {label}
+                        <select
+                          value={current}
+                          onChange={e => setField(field, e.target.value)}
+                          className={inputClass}
+                        >
+                          {choices.map(value => (
+                            <option key={value} value={value}>
+                              {value || "Select"}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )
+                  }
+
+                  return (
+                    <div
+                      key={unit.id}
+                      className="rounded-xl border border-[#E5E0D7] bg-white p-4"
+                    >
+                      <h5 className="mb-4 text-base font-semibold text-[#514638]">
+                        Window {letter}
+                      </h5>
+
+                      <div className="mb-4 grid grid-cols-2 gap-3">
+                        {(["width", "height"] as const).map(field => (
+                          <label
+                            key={field}
+                            className="text-xs font-medium text-[#555]"
+                          >
+                            {field === "width" ? "Width" : "Height"} (in)
+                            <input
+                              type="number"
+                              min="0.125"
+                              step="any"
+                              value={unit[field] || ""}
+                              onChange={e => setField(field, e.target.value)}
+                              className={inputClass}
+                            />
+                          </label>
+                        ))}
+                      </div>
+
+                      <div className="rounded-xl border border-[#E5E0D7] bg-[#FAF9F6] p-3">
+                        <h6 className="mb-3 text-sm font-semibold text-[#514638]">
+                          PRODUCT CONFIGURATION
+                        </h6>
+
+                        <div className="grid gap-3">
+                          {selectField(
+                            "model",
+                            "PGT Casement Product",
+                            ["", "CA5440", "CA5540"]
+                          )}
+
+                          {unit.model === "CA5440" && (
+                            <p className="text-xs text-[#777]">
+                              EnergyVue 5400 — Non-Impact Vinyl
+                            </p>
+                          )}
+
+                          {unit.model === "CA5540" && (
+                            <p className="text-xs text-[#777]">
+                              WinGuard Vinyl 5500 — Impact
+                            </p>
+                          )}
+
+                          {selectField(
+                            "configuration",
+                            "Hinge Configuration",
+                            ["Left Hinge", "Right Hinge"],
+                            "Left Hinge"
+                          )}
+
+                          <div className="grid grid-cols-2 gap-3">
+                            {selectField(
+                              "interiorColor",
+                              "Interior Finish",
+                              ["White", "Bronze", "Black", "Almond", "Beige", "Custom"],
+                              unit.color || "White"
+                            )}
+
+                            {selectField(
+                              "exteriorColor",
+                              "Exterior Finish",
+                              ["White", "Bronze", "Black", "Almond", "Beige", "Custom"],
+                              unit.color || "White"
+                            )}
+                          </div>
+
+                          {selectField(
+                            "grids",
+                            "Grids",
+                            ["No", "Yes"],
+                            "No"
+                          )}
+
+                          {unit.grids === "Yes" &&
+                            selectField(
+                              "gridPattern",
+                              "Grid Pattern",
+                              ["2x2", "2x3", "3x2", "3x3", "Prairie", "Double Prairie"],
+                              "2x2"
+                            )}
+                        </div>
+                      </div>
+
+                      <div className="mt-4 rounded-xl border border-[#E5E0D7] bg-[#FAF9F6] p-3">
+                        <h6 className="mb-3 text-sm font-semibold text-[#514638]">
+                          GLASS &amp; SAFETY
+                        </h6>
+
+                        <div className="grid gap-3">
+                          {selectField(
+                            "glassConstruction",
+                            "Glass Construction",
+                            [
+                              "Not specified",
+                              "Single Pane",
+                              "Double Pane",
+                              "Laminated Insulating",
+                              "Triple Pane"
+                            ],
+                            "Not specified"
+                          )}
+
+                          {selectField(
+                            "gasFill",
+                            "Gas Fill",
+                            ["Not specified", "Air", "Argon"],
+                            "Not specified"
+                          )}
+
+                          {selectField(
+                            "lowECoating",
+                            "Low-E Coating",
+                            [
+                              "Not specified",
+                              "None",
+                              "EnergyShield",
+                              "EnergyShield Max",
+                              "Solar Control Low-E2"
+                            ],
+                            "Not specified"
+                          )}
+
+                          {selectField(
+                            "glassType",
+                            "Glass Package",
+                            ["Clear", "Low-E", "Tinted", "Laminated", "Other"],
+                            "Clear"
+                          )}
+
+                          {([
+                            ["tinted", "Tinted Glass"],
+                            ["privacyGlass", "Privacy Glass"],
+                            ["tempered", "Tempered Glass"],
+                            ["screen", "Screen Included"]
+                          ] as const).map(([field, label]) => (
+                            <label
+                              key={field}
+                              className="flex items-center justify-between rounded-lg border border-[#E5E0D7] bg-white p-3 text-xs font-medium text-[#514638]"
+                            >
+                              {label}
+                              <input
+                                type="checkbox"
+                                checked={unit[field] === "Yes"}
+                                onChange={e =>
+                                  setField(field, e.target.checked ? "Yes" : "No")
+                                }
+                                className="h-4 w-4 accent-[#8E7854]"
+                              />
+                            </label>
+                          ))}
+
+                          {unit.privacyGlass === "Yes" &&
+                            selectField(
+                              "privacyGlassPattern",
+                              "Privacy Glass Pattern",
+                              [
+                                "Obscure (P516)",
+                                "White Interlayer (Frost)",
+                                "Rain",
+                                "Custom"
+                              ],
+                              "Obscure (P516)"
+                            )}
+                        </div>
+
+                        <p className="mt-3 text-[11px] leading-relaxed text-[#8E7854]">
+                          Verify finish, glazing and screen availability
+                          for the selected PGT model before ordering.
+                        </p>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+</aside>
+        </div>
+
 
       <p className="text-center text-xs text-[#999]">
         Architectural preview · Individual product settings are preserved.
       </p>
+      <button
+        type="button"
+        disabled={!units.every(unit =>
+            Number(unit.width) > 0 &&
+            Number(unit.height) > 0 &&
+            Number.isFinite(Number(unit.width)) &&
+            Number.isFinite(Number(unit.height))
+          )}
+          onClick={() => onApply(units.map(unit => ({
+            ...unit,
+            ...(unit.model === 'CA5440'
+              ? {
+                  supplier: 'ABC Supply',
+                  manufacturer: 'PGT',
+                  material: 'Vinyl',
+                  productLine: 'EnergyVue',
+                  series: '5400'
+                }
+              : unit.model === 'CA5540'
+                ? {
+                    supplier: 'ABC Supply',
+                    manufacturer: 'PGT',
+                    material: 'Vinyl',
+                    productLine: 'WinGuard Vinyl',
+                    series: '5500'
+                  }
+                : {})
+          })), alignment)}
+        className="w-full rounded-xl bg-[#8E7854] px-5 py-4 font-semibold text-white hover:bg-[#756344]"
+      >
+        Save &amp; Apply to Quote
+      </button>
     </div>
   )
 }

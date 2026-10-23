@@ -32,9 +32,7 @@ export default function InteractiveSingleHungWindow({
 }: Props) {
   const id = useId().replace(/:/g, '')
   const [lower, setLower] = useState(0)
-  const [upper] = useState(0)
   const [lowerTilt, setLowerTilt] = useState(0)
-  const [upperTilt] = useState(0)
 
   const finish = finishes[color]
   // CRONUS_DIMENSIONAL_PREVIEW_V4
@@ -64,8 +62,8 @@ export default function InteractiveSingleHungWindow({
   const [cols, rows] = gridPattern === 'None' || isPrairie
     ? [1, 1] : gridPattern.split('x').map(Number)
 
-  const tilting = lowerTilt > 0 || upperTilt > 0
-  const sliding = lower > 0 || upper > 0
+  const tilting = lowerTilt > 0
+  const sliding = lower > 0
 
   const sash = (
     x: number, y: number, w: number, h: number,
@@ -237,7 +235,7 @@ export default function InteractiveSingleHungWindow({
         style={{ display: 'block', maxWidth: 1050, margin: 'auto',
           overflow: 'visible' }}
         role="img"
-        aria-label={`Interactive Double Hung ${units} units`}>
+        aria-label={`Interactive Single Hung ${units} units`}>
         <defs>
           <linearGradient id={`${id}-frame`} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor={finish.light} />
@@ -302,9 +300,9 @@ export default function InteractiveSingleHungWindow({
                 fill="none" stroke={`url(#${id}-frame)`}
                 strokeWidth="13" />
 
-              {/* Upper sash moves downward */}
-              {sash(sx, winY + 7 + upper * travel / 100,
-                sashW, sashH, `upper-${i}`, upperTilt)}
+              {/* Single Hung: upper sash is permanently fixed */}
+              {sash(sx, winY + 7,
+                sashW, sashH, `upper-${i}`, 0)}
 
               {/* Lower sash moves upward */}
               {sash(sx, winY + 7 + unitH / 2 - lower * travel / 100,

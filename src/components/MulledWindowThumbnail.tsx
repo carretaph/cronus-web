@@ -17,6 +17,7 @@ type WindowProduct = {
 type Props = {
   products: WindowProduct[]
   openingNumber: string
+  alignment?: 'Top' | 'Bottom'
 }
 
 function getFinish(color: string) {
@@ -266,6 +267,7 @@ function UnitDrawing({
 export default function MulledWindowThumbnail({
   products,
   openingNumber,
+  alignment = 'Bottom',
 }: Props) {
   const widths = products.map(product => {
     const value = Number(product.width)
@@ -273,6 +275,13 @@ export default function MulledWindowThumbnail({
       ? value
       : 36
   })
+
+  const heights = products.map(product => {
+    const value = Number(product.height)
+    return Number.isFinite(value) && value > 0 ? value : 60
+  })
+  const maxHeight = Math.max(1, ...heights)
+
 
   return (
     <div
@@ -293,9 +302,23 @@ export default function MulledWindowThumbnail({
               : undefined,
           }}
         >
-          <div className="flex min-h-0 w-full flex-1 items-center justify-center">
-            <UnitDrawing product={product} />
-          </div>
+          <div
+              className="flex min-h-0 w-full flex-1 justify-center"
+              style={{
+                alignItems: alignment === 'Top'
+                  ? 'flex-start'
+                  : 'flex-end'
+              }}
+            >
+              <div
+                className="min-h-0 w-full"
+                style={{
+                  height: `${(heights[index] / maxHeight) * 100}%`
+                }}
+              >
+                <UnitDrawing product={product} />
+              </div>
+            </div>
 
           <span className="block w-full shrink-0 text-center text-[9px] font-bold leading-[14px] text-[#333333]">
             {openingNumber}{String.fromCharCode(65 + index)}

@@ -1,0 +1,148 @@
+/* CRONUS LIVE DESIGNER: LOCAL V1 */
+.cronus-live-designer { display:grid; grid-template-columns:minmax(290px, 33fr) minmax(0,67fr); grid-template-rows:auto minmax(0,1fr) auto; gap:10px; height:min(82dvh,850px); min-height:520px; overflow:hidden; }
+.cronus-live-designer > .cronus-live-header { grid-column:1/-1; padding:8px 14px!important; }
+.cronus-live-designer > .cronus-live-header h3 {font-size:16px!important; margin-top:0!important}
+.cronus-live-designer > .cronus-live-header .mt-5 {margin-top:5px!important}
+.cronus-live-designer .cronus-live-body {display:contents!important}
+.cronus-live-designer .cronus-live-preview {grid-column:2;grid-row:2;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;background:#f8f6f1;border:1px solid #e5e0d7;border-radius:14px;padding:8px;overflow:hidden}
+.cronus-live-designer .cronus-live-preview > div {width:100%;min-width:0}
+.cronus-live-designer .cronus-live-preview .cronus-live-views {display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:8px!important}
+.cronus-live-designer .cronus-live-preview .cronus-live-views > div {min-width:0}
+.cronus-live-designer .cronus-live-preview svg {max-height:65dvh; width:100%;height:auto}
+.cronus-live-designer .cronus-live-sidebar {grid-column:1;grid-row:2;min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 6px 6px 0;display:flex;flex-direction:column;gap:10px}
+.cronus-live-designer .cronus-live-sidebar > * {flex-shrink:0}
+.cronus-live-designer .cronus-live-sidebar .cronus-live-config-grid {display:grid!important;grid-template-columns:minmax(0,1fr)!important}
+.cronus-live-designer .cronus-live-sidebar .sticky {position:static!important}
+.cronus-live-designer .cronus-live-sidebar .p-4 {padding:10px!important}
+.cronus-live-designer .cronus-live-sidebar .p-3 {padding:8px!important}
+.cronus-live-designer .cronus-live-sidebar .gap-4 {gap:8px!important}
+.cronus-live-designer .cronus-live-sidebar .mb-4 {margin-bottom:8px!important}
+.cronus-live-designer .cronus-live-save {grid-column:1/-1;grid-row:3;padding:10px!important}
+.cronus-live-designer .cronus-live-header button {padding:5px 9px!important;font-size:12px!important}
+@media(max-width:800px){.cronus-live-designer{grid-template-columns:minmax(220px,40fr) minmax(0,60fr);height:78dvh}.cronus-live-designer .cronus-live-preview .cronus-live-views{gap:3px!important}}
+
+/* Layout routing for all three existing JSX trees */
+.cronus-live-designer {grid-template-rows:auto minmax(0,1fr) auto;position:relative}
+.cronus-live-designer > .cronus-live-body {display:contents}
+.cronus-live-designer .cronus-live-inner {display:contents}
+.cronus-live-designer .cronus-live-body > .cronus-live-preview,.cronus-live-designer .cronus-live-inner > .cronus-live-preview {grid-column:2;grid-row:2}
+.cronus-live-designer .cronus-live-inner > .min-w-0 {grid-column:1;grid-row:2;overflow-y:auto;min-height:0;min-width:0}
+.cronus-live-designer .cronus-live-body > .cronus-live-config,.cronus-live-designer .cronus-live-body > aside {grid-column:1;grid-row:2;overflow-y:auto;min-height:0}
+.cronus-live-designer .cronus-live-body > .cronus-live-inner + .cronus-live-config {grid-column:1;grid-row:2;overflow-y:auto;min-height:0}
+.cronus-live-designer .cronus-live-body > .cronus-live-inner > .min-w-0 {grid-column:1;grid-row:2}
+.cronus-live-designer .cronus-live-body > .cronus-live-inner > .min-w-0 + .min-w-0 {grid-column:1;grid-row:2}
+.cronus-live-designer > button:last-child {grid-column:1/-1;grid-row:3;padding:10px!important}
+
+
+/* CRONUS_DH_SH_LAYOUT_FIX_V2 — left settings, right live previews */
+.cronus-live-designer:has(.cronus-live-operation-section) { grid-template-rows:auto minmax(0,1fr) auto; }
+.cronus-live-designer:has(.cronus-live-operation-section) > .cronus-live-body { display:contents!important; }
+.cronus-live-designer:has(.cronus-live-operation-section) .cronus-live-inner { display:contents!important; }
+.cronus-live-designer:has(.cronus-live-operation-section) .cronus-live-inner > .cronus-live-preview { grid-column:2!important;grid-row:2!important;min-height:0; }
+.cronus-live-designer:has(.cronus-live-operation-section) .cronus-live-inner > .cronus-live-config { grid-column:1!important;grid-row:2!important;overflow-y:auto!important;min-height:0;min-width:0;display:flex;flex-direction:column;gap:10px;padding-right:5px; }
+.cronus-live-designer .cronus-live-config > .grid { display:grid!important;grid-template-columns:1fr!important;max-width:none!important;gap:6px!important;flex-shrink:0; }
+.cronus-live-designer .cronus-live-config .grid-cols-1.md\:grid-cols-2 { grid-template-columns:1fr!important; }
+.cronus-live-designer .cronus-live-config .rounded-xl.p-4 { padding:9px!important; }
+.cronus-live-designer .cronus-live-operation-section { flex-shrink:0; }
+.cronus-live-designer .cronus-live-operation-section > div { min-width:0; }
+.cronus-live-designer .cronus-live-operation-section .sticky { position:static!important;padding:9px!important; }
+.cronus-live-designer .cronus-live-operation-section .grid.gap-3 { display:grid;grid-template-columns:1fr 1fr;gap:6px!important; }
+.cronus-live-designer .cronus-live-operation-section .grid.gap-3 > div { padding:7px!important; }
+.cronus-live-designer .cronus-live-operation-section .grid.gap-3 > div .mb-3 { margin-bottom:3px!important; }
+.cronus-live-designer .cronus-live-operation-section .grid.gap-3 > div .mt-3 { margin-top:3px!important; }
+.cronus-live-designer .cronus-live-operation-section .grid.gap-3 > div button { padding:4px 7px!important; }
+.cronus-live-designer .cronus-live-operation-section .grid.gap-3 > div span { font-size:11px!important; }
+.cronus-live-designer:has(.cronus-live-operation-section) > button:last-child {grid-column:1/-1!important;grid-row:3!important;}
+
+
+/* CRONUS_DH_SH_GRID_FIX_V3
+   Actual JSX: .cronus-live-inner and .cronus-live-config are SIBLINGS.
+   The V2 selector incorrectly treated the aside as a child of .inner.
+   Route both through display:contents into the main designer grid. */
+.cronus-live-designer:has(.cronus-live-operation-section) {
+  display:grid!important;
+  grid-template-columns:minmax(270px,33fr) minmax(0,67fr)!important;
+  grid-template-rows:auto minmax(0,1fr) auto!important;
+  gap:10px!important;
+}
+.cronus-live-designer:has(.cronus-live-operation-section) > .cronus-live-body,
+.cronus-live-designer:has(.cronus-live-operation-section) > .cronus-live-body > .cronus-live-inner {
+  display:contents!important;
+}
+.cronus-live-designer:has(.cronus-live-operation-section) > .cronus-live-body > .cronus-live-inner > .cronus-live-preview {
+  grid-column:2!important;
+  grid-row:2!important;
+  min-width:0!important;
+  min-height:0!important;
+  align-self:stretch;
+  display:flex!important;
+  align-items:center;
+}
+.cronus-live-designer:has(.cronus-live-operation-section) > .cronus-live-body > .cronus-live-config {
+  grid-column:1!important;
+  grid-row:2!important;
+  display:flex!important;
+  flex-direction:column!important;
+  gap:9px!important;
+  min-width:0!important;
+  min-height:0!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  padding:0 5px 5px 0;
+  align-self:stretch;
+}
+.cronus-live-designer:has(.cronus-live-operation-section) > button:last-child {
+  grid-column:1/-1!important;
+  grid-row:3!important;
+  align-self:end;
+}
+.cronus-live-designer .cronus-live-config > .grid {
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  max-width:none!important;
+  width:100%!important;
+}
+.cronus-live-designer .cronus-live-config .cronus-live-operation-section {
+  display:block!important;
+  flex-shrink:0;
+  width:100%;
+}
+.cronus-live-designer .cronus-live-config .cronus-live-operation-section .grid.gap-3 {
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+}
+.cronus-live-designer .cronus-live-config > .rounded-xl,
+.cronus-live-designer .cronus-live-config > .mb-4 { flex-shrink:0; }
+.cronus-live-designer .cronus-live-config .grid-cols-2 {min-width:0;}
+@media(max-width:850px){
+  .cronus-live-designer:has(.cronus-live-operation-section){grid-template-columns:minmax(230px,40fr) minmax(0,60fr)!important}
+}
+
+
+/* CRONUS_DH_SH_CONTROLS_BOTTOM_V4: controls after Save & Apply, full width. */
+.cronus-live-designer:has(> .cronus-live-operation-section){
+  grid-template-rows:auto minmax(0,1fr) auto auto!important;
+}
+.cronus-live-designer:has(> .cronus-live-operation-section) > button {
+  grid-column:1/-1!important;grid-row:3!important;
+}
+.cronus-live-designer > .cronus-live-operation-section {
+  grid-column:1/-1!important;grid-row:4!important;
+  min-width:0!important;max-height:172px!important;
+  overflow-y:auto!important;overflow-x:hidden!important;
+}
+.cronus-live-designer > .cronus-live-operation-section > div > div {
+  position:static!important;padding:8px 12px!important;
+}
+.cronus-live-designer > .cronus-live-operation-section .mb-4 {margin-bottom:5px!important;}
+.cronus-live-designer > .cronus-live-operation-section .grid.gap-3 {
+  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px!important;
+}
+.cronus-live-designer > .cronus-live-operation-section .grid.gap-3 > div {
+  padding:7px 10px!important;min-width:0!important;
+}
+.cronus-live-designer > .cronus-live-operation-section .grid.gap-3 .mb-3 {margin-bottom:3px!important;}
+.cronus-live-designer > .cronus-live-operation-section .grid.gap-3 .mt-3 {margin-top:4px!important;}
+.cronus-live-designer > .cronus-live-operation-section .grid.gap-3 button {padding:3px 8px!important;}
+@media(max-width:750px){
+ .cronus-live-designer > .cronus-live-operation-section .grid.gap-3 {grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+}

@@ -2,6 +2,7 @@ import { useId } from 'react'
 import DoubleHungThumbnail from './DoubleHungThumbnail'
 
 type Props = {
+  productCategory?: 'Single Hung' | 'Double Hung'
   color?: string
   interiorColor?: string
   exteriorColor?: string
@@ -123,6 +124,7 @@ function WindowDrawing({
 }
 
 export default function DualHungThumbnail({
+  productCategory = 'Double Hung',
   color = 'White',
   interiorColor,
   exteriorColor,
@@ -137,7 +139,7 @@ export default function DualHungThumbnail({
 
   if (inside.toLowerCase() === outside.toLowerCase()) {
     return (
-      <div className="h-full w-full">
+      <div className="h-full w-full" aria-label={`${productCategory} thumbnail`}>
         <DoubleHungThumbnail color={outside} {...shared} />
       </div>
     )
@@ -146,7 +148,7 @@ export default function DualHungThumbnail({
   return (
     <div
       className="grid h-full w-full grid-cols-2 items-center gap-1 px-1 py-1"
-      aria-label={`Interior ${inside}, exterior ${outside}`}
+      aria-label={`${productCategory}: interior ${inside}, exterior ${outside}`}
     >
       {[
         { label: 'INT.', finish: inside },

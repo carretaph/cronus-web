@@ -1,3 +1,8 @@
+// CRONUS_DH_SH_CONTROLS_BOTTOM_V4
+// CRONUS_DH_SH_GRID_FIX_V3
+// CRONUS_DH_SH_LAYOUT_FIX_V2
+import './cronus-live-designer.css'
+// CRONUS LIVE DESIGNER: LOCAL V1
 // CRONUS_SH_PRICE_ENGINE_V2
 // CRONUS_SH_PRICE_ENGINE_V1
 import type { ApiProductPrice } from '../services/pricingApi'
@@ -67,7 +72,8 @@ type Props = {
     glassConstruction?: string
     gasFill?: string
     lowECoating?: string
-  }[]) => void
+  }[], alignment: 'Top' | 'Bottom') => void
+  initialAlignment?: 'Top' | 'Bottom'
 }
 
 type Side = 'Interior' | 'Exterior'
@@ -89,24 +95,27 @@ function Assembly({
   side,
   selected,
   operations,
+  alignment,
 }: {
   units: Unit[]
   side: Side
   selected: string
+  alignment: 'Top' | 'Bottom'
   operations: Record<string, {
     lower: number
-    upper: number
     lowerTilt: number
-    upperTilt: number
   }>
 }) {
   const rawId = useId().replace(/:/g, '')
   const displayed = side === 'Interior' ? [...units].reverse() : units
   const mullion = 14
-  const sceneW = 850
+  // Single-window previews use a tighter canvas and larger drawing scale.
+  // Mulled 2/3-unit layouts retain their original geometry.
+  const single = displayed.length === 1
+  const sceneW = single ? 600 : 850
   const sceneH = 490
-  const maxH = 320
-  const maxW = 690
+  const maxH = single ? 400 : 320
+  const maxW = single ? 540 : 690
 
   const sizes = displayed.map(unit => ({
     w: Math.max(1, Number(unit.width) || 36),
@@ -125,7 +134,7 @@ function Assembly({
     mullion * (displayed.length - 1)
 
   const startX = (sceneW - totalW) / 2
-  const bottomY = 385
+  const bottomY = single ? 435 : 385
 
   const scene = side === 'Interior'
     ? '/window-scenes/florida-garden.png'
@@ -179,7 +188,9 @@ function Assembly({
           const x = cursor
           const w = widths[index]
           const h = heights[index]
-          const y = bottomY - h
+          const y = alignment === 'Top'
+            ? bottomY - Math.max(...heights)
+            : bottomY - h
           cursor += w + mullion
 
           const finish = finishes[
@@ -203,9 +214,7 @@ function Assembly({
           // CRONUS_MULLED_OPEN_TILT_V2
           const operation = operations[unit.id] || {
             lower: 0,
-            upper: 0,
             lowerTilt: 0,
-            upperTilt: 0,
           }
 
           const sash = (
@@ -214,10 +223,10 @@ function Assembly({
             tilt: number,
           ) => {
             const sashH = h / 2
-            const ix = x + 14
-            const iy = top + 7
-            const iw = Math.max(2, w - 28)
-            const ih = Math.max(2, sashH - 14)
+            const ix = x + 12
+            const iy = top + 5
+            const iw = Math.max(2, w - 24)
+            const ih = Math.max(2, sashH - 10)
             const prairieCount = grid === 'Double Prairie' ? 2 : 1
 
             return (
@@ -388,7 +397,7 @@ function Assembly({
             </g>
           )
         })}
-        <text x="425" y="474" textAnchor="middle"
+        <text x={sceneW / 2} y="474" textAnchor="middle"
           fontSize="12" fill="#514a43">
           {side.toUpperCase()} VIEW
         </text>
@@ -400,6 +409,7 @@ function Assembly({
 export default function MulledSingleHungPreview({
   products,
   openingNumber,
+  initialAlignment = 'Bottom',
   onApply,
   pricingProducts = [],
 }: Props) {
@@ -413,7 +423,7 @@ export default function MulledSingleHungPreview({
   )
 
   const manufacturers = Array.from(new Set(
-    shCatalog.map(item => item.manufacturer.trim()).filter(Boolean)
+    ['PGT', ...shCatalog.map(item => item.manufacturer.trim()).filter(Boolean)]
   )).sort((a, b) =>
     a === 'PGT' ? -1 : b === 'PGT' ? 1 : a.localeCompare(b)
   )
@@ -429,19 +439,16 @@ export default function MulledSingleHungPreview({
 
   const [view, setView] = useState<View>('Both')
   const [selected, setSelected] = useState('All')
+  const [alignment, setAlignment] = useState<'Top' | 'Bottom'>(initialAlignment)
 
   type Operation = {
     lower: number
-    upper: number
     lowerTilt: number
-    upperTilt: number
   }
 
   const emptyOperation = (): Operation => ({
     lower: 0,
-    upper: 0,
     lowerTilt: 0,
-    upperTilt: 0,
   })
 
   const [operations, setOperations] = useState<
@@ -505,12 +512,11 @@ export default function MulledSingleHungPreview({
         : 'border-[#D8D4CB] bg-white text-[#514638] hover:bg-[#F4EFE4]'
     }`
 
-  const sides: Side[] = view === 'Both'
-    ? ['Interior', 'Exterior'] : [view]
+  const sides: Side[] = ['Interior', 'Exterior']
 
   return (
-    <div className="space-y-5">
-      <div className="rounded-xl bg-[#F8F6F1] p-4">
+    <div className="cronus-live-designer">
+      <div className="cronus-live-header rounded-xl bg-[#F8F6F1] p-4">
         <p className="text-xs font-semibold uppercase tracking-widest text-[#9A8258]">
           Story Windows & Doors
         </p>
@@ -540,6 +546,41 @@ export default function MulledSingleHungPreview({
       </div>
 
 
+      {units.length > 1 && (
+      <div className="rounded-xl border border-[#E6E1D8] bg-white px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold text-[#514638]">Window Alignment</p>
+            <p className="text-xs text-[#888]">Choose alignment when window heights differ</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {(['Bottom', 'Top'] as const).map(option => (
+              <button key={option} type="button"
+                onClick={() => setAlignment(option)}
+                className={buttonClass(alignment === option)}>
+                {option} Aligned
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      )}
+
+      {/* CRONUS_MULLED_SIDE_CONTROLS_V1 */}
+      <div className="cronus-live-body" data-layout="CRONUS_DH_FULL_WIDTH_LAYOUT_V1">
+        {/* CRONUS_DH_SIDE_OPERATION_V3 */}
+        <div className="cronus-live-inner">
+          <div className="cronus-live-preview">
+            <div className="cronus-live-views">
+              {sides.map(side => (
+                <Assembly key={side} units={units}
+                  side={side} selected={selected}
+                  operations={operations} alignment={alignment} />
+              ))}
+            </div>
+          </div>
+        </div>
+        <aside className="cronus-live-config">
       {/* CRONUS_COMPACT_DIMENSIONS_V4 */}
 {/* CRONUS_COMPACT_DIMENSIONS_V3 */}
       <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-3 sm:max-w-[620px]">
@@ -569,113 +610,22 @@ export default function MulledSingleHungPreview({
         ))}
       </div>
 
-      {/* CRONUS_MULLED_SIDE_CONTROLS_V1 */}
-      <div className="flex flex-col gap-5" data-layout="CRONUS_DH_FULL_WIDTH_LAYOUT_V1">
-        {/* CRONUS_DH_SIDE_OPERATION_V3 */}
-        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
-          <div className="min-w-0">
-            <div className="grid gap-4">
-              {sides.map(side => (
-                <Assembly key={side} units={units}
-                  side={side} selected={selected}
-                  operations={operations} />
-              ))}
-            </div>
-          </div>
-          <div className="min-w-0">
-<div className="sticky top-3 rounded-xl border border-[#E5E0D7] bg-[#FAF9F6] p-3">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h4 className="text-base font-semibold text-[#514638]">
-              Single Hung — LOWER SASH OPEN / TILT
-            </h4>
-            <p className="mt-1 text-xs text-[#888]">
-              {units.length === 1 ? 'Control the opening and tilt of this window.' : units.length === 3 ? 'Select A, B, C, or All 3 Units above to control each window.' : 'Select A, B, or Both Units above to control each window.'}
-            </p>
-          </div>
-          <button type="button"
-            onClick={resetOperations}
-            className="rounded-lg border border-[#D8D4CB] bg-white px-4 py-2 text-sm font-semibold text-[#514638]">
-            Reset
-          </button>
-        </div>
 
-        <div className="grid gap-3">
-          {([
-            ['lower', 'Lower Sash — OPEN'],
 
-            ['lowerTilt', 'Lower Sash — TILT'],
 
-          ] as const).map(([field, title]) => {
-            const selectedUnit = units.find((_, index) =>
-              selected === 'All' ||
-              selected === String.fromCharCode(65 + index)
-            )
-
-            const value = selectedUnit
-              ? (operations[selectedUnit.id] || {
-                  lower: 0,
-                  upper: 0,
-                  lowerTilt: 0,
-                  upperTilt: 0,
-                })[field]
-              : 0
-
-            return (
-              <div key={field} className="rounded-xl bg-white p-4">
-                <div className="mb-3 flex justify-between gap-3">
-                  <span className="text-sm font-semibold text-[#514638]">
-                    {title}
-                  </span>
-                  <span className="text-sm font-semibold text-[#8E7854]">
-                    {value}%
-                  </span>
-                </div>
-                <input type="range"
-                  min={0}
-                  max={100}
-                  value={value}
-                  onChange={event =>
-                    changeOperation(field, Number(event.target.value))
-                  }
-                  className="w-full accent-[#8E7854]"
-                />
-                <div className="mt-3 flex gap-2">
-                  <button type="button"
-                    onClick={() => changeOperation(field, 0)}
-                    className="rounded-lg border px-3 py-2 text-xs">
-                    Close
-                  </button>
-                  <button type="button"
-                    onClick={() => changeOperation(field, 100)}
-                    className="rounded-lg bg-[#8E7854] px-3 py-2 text-xs text-white">
-                    {field.includes('Tilt') ? 'Tilt' : 'Open'}
-                  </button>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </div>
-          </div>
-        </div>
-        <aside className="w-full min-w-0">
 
           {/* CRONUS_DESIGN_SAVE_V2 */}
           <div className="mb-4 rounded-xl border border-[#E5E0D7] bg-[#FAF9F6] p-4">
             <h4 className="mb-1 text-base font-semibold text-[#514638]">
-              DESIGN — Window Configuration
+              WINDOW CONFIGURATION
             </h4>
             <p className="mb-4 text-xs text-[#888]">
-              Select A, B, C or All above.
+              Configure each window independently. The selector above controls the opening animation.
             </p>
 
+            <div className={`grid grid-cols-1 gap-4 ${units.length === 2 ? 'md:grid-cols-2' : units.length === 3 ? 'md:grid-cols-2 xl:grid-cols-3' : ''}`}>
             {units.map((unit, index) => {
               const letter = String.fromCharCode(65 + index)
-
-              if (selected !== 'All' && selected !== letter) {
-                return null
-              }
 
               const setDesign = (
                 field: 'interiorColor' | 'exteriorColor' |
@@ -693,12 +643,12 @@ export default function MulledSingleHungPreview({
 
               return (
                 <div key={unit.id}
-                  className="mb-3 rounded-xl border border-[#E5E0D7] bg-white p-3">
+                  className="min-w-0 rounded-xl border border-[#E5E0D7] bg-white p-4">
                   <h5 className="mb-3 font-semibold text-[#514638]">
                     Window {letter}
                   </h5>
 
-                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                  <div className="grid grid-cols-1 gap-3">
 
                     {/* CRONUS_DH_PRODUCT_CONFIGURATION_V2 */}
                     <div className="rounded-xl border border-[#E5E0D7] bg-[#FAF9F6] p-3">
@@ -706,7 +656,7 @@ export default function MulledSingleHungPreview({
                         PRODUCT CONFIGURATION
                       </h6>
 
-                      <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="grid grid-cols-2 gap-3">
                         {(() => {
                           const preferredManufacturer =
                             manufacturers.includes(unit.manufacturer || '')
@@ -720,7 +670,7 @@ export default function MulledSingleHungPreview({
                           )
 
                           const suppliers = Array.from(new Set(
-                            manufacturerProducts.map(item => item.supplier)
+                            ['ABC Supply', ...manufacturerProducts.map(item => item.supplier)]
                           )).sort()
 
                           const preferredSupplier =
@@ -745,38 +695,6 @@ export default function MulledSingleHungPreview({
 
                           return (
                             <>
-                              <label className="text-xs font-medium text-[#555]">
-                                Manufacturer
-                                <select
-                                  value={preferredManufacturer}
-                                  disabled={!manufacturers.length}
-                                  onChange={e => {
-                                    const manufacturer = e.target.value
-                                    const options = shCatalog.filter(
-                                      item => item.manufacturer === manufacturer
-                                    )
-                                    const supplier = options[0]?.supplier || ''
-                                    updateCatalogSelection(unit.id, {
-                                      manufacturer,
-                                      supplier,
-                                      material: options[0]?.material || unit.material,
-                                      productLine: '',
-                                      catalogProductId: '',
-                                    })
-                                  }}
-                                  className="mt-1 w-full rounded-lg border border-[#DDD9D0] bg-white p-2 text-sm"
-                                >
-                                  {!manufacturers.length && (
-                                    <option value="">No active SH products</option>
-                                  )}
-                                  {manufacturers.map(value => (
-                                    <option key={value} value={value}>
-                                      {value}
-                                    </option>
-                                  ))}
-                                </select>
-                              </label>
-
                               <label className="text-xs font-medium text-[#555]">
                                 Supplier
                                 <select
@@ -809,6 +727,72 @@ export default function MulledSingleHungPreview({
                               </label>
 
                               <label className="text-xs font-medium text-[#555]">
+                                Manufacturer
+                                <select
+                                  value={preferredManufacturer}
+                                  disabled={!manufacturers.length}
+                                  onChange={e => {
+                                    const manufacturer = e.target.value
+                                    const options = shCatalog.filter(
+                                      item => item.manufacturer === manufacturer
+                                    )
+                                    const supplier = options[0]?.supplier || ''
+                                    updateCatalogSelection(unit.id, {
+                                      manufacturer,
+                                      supplier,
+                                      material: options[0]?.material || unit.material,
+                                      productLine: '',
+                                      catalogProductId: '',
+                                    })
+                                  }}
+                                  className="mt-1 w-full rounded-lg border border-[#DDD9D0] bg-white p-2 text-sm"
+                                >
+                                  {!manufacturers.length && (
+                                    <option value="">No active SH products</option>
+                                  )}
+                                  {manufacturers.map(value => (
+                                    <option key={value} value={value}>
+                                      {value}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+
+                              <label className="sm:col-span-2 text-xs font-medium text-[#555]">
+                                PGT Product Line
+                                <select
+                                  value={
+                                    unit.series === 'EnergyVue 5400' ||
+                                    unit.series === 'WinGuard Vinyl 5500'
+                                      ? unit.series
+                                      : ''
+                                  }
+                                  onChange={e => {
+                                    const series = e.target.value
+                                    setUnits(current => current.map(item =>
+                                      item.id === unit.id
+                                        ? {
+                                            ...item,
+                                            series,
+                                            model: series === 'EnergyVue 5400' ? 'SH5400' : '',
+                                            catalogProductId: '',
+                                          }
+                                        : item
+                                    ))
+                                  }}
+                                  className="mt-1 w-full rounded-lg border border-[#DDD9D0] bg-white p-2 text-sm"
+                                >
+                                  <option value="">Select PGT product line</option>
+                                  <option value="EnergyVue 5400">
+                                    EnergyVue 5400 — Non-Impact
+                                  </option>
+                                  <option value="WinGuard Vinyl 5500">
+                                    WinGuard Vinyl 5500 — Impact
+                                  </option>
+                                </select>
+                              </label>
+
+                              <label hidden className="text-xs font-medium text-[#555]">
                                 Price Engine Product
                                 <select
                                   value={chosenProduct ? String(chosenProduct.id) : ''}
@@ -849,19 +833,8 @@ export default function MulledSingleHungPreview({
                                   className="mt-1 w-full rounded-lg border border-[#DDD9D0] bg-white p-2 text-sm"
                                 />
                               </label>
-
-                              {!shCatalog.length && (
-                                <p className="col-span-full text-xs text-amber-700">
-                                  No active Single Hung products were returned
-                                  by Price Engine. Check the catalog and API.
-                                </p>
-                              )}
-                            </>
-                          )
-                        })()}
-
-                        <label className="text-xs font-medium text-[#555]">
-          Single Hung Model (verified manually)
+<label className="text-xs font-medium text-[#555]">
+          PGT Product Code
           <input
             value={unit.model || ''}
             onChange={e => setDesign('model', e.target.value)}
@@ -872,9 +845,15 @@ export default function MulledSingleHungPreview({
             Verify model and availability with the supplier.
           </span>
         </label>
-                      </div>
-                    </div>
 
+                              
+                            </>
+                          )
+                        })()}
+
+                        
+                      </div>
+                      <div className="mt-3 grid grid-cols-2 gap-3">
                     {([
                       ['interiorColor', 'Interior Finish'],
                       ['exteriorColor', 'Exterior Finish'],
@@ -900,6 +879,7 @@ export default function MulledSingleHungPreview({
                         </select>
                       </label>
                     ))}
+                      </div>
 
                     <label className="text-xs font-medium text-[#555]">
                       Grids
@@ -937,8 +917,10 @@ export default function MulledSingleHungPreview({
                       </label>
                     )}
 
+                    </div>
+
                     {/* CRONUS_GLASS_SCREEN_V1 */}
-                    <div className="mt-3 border-t border-[#E5E0D7] pt-4 md:col-span-2 xl:col-span-4">
+                    <div className="mt-4 rounded-xl border border-[#E5E0D7] bg-[#FAF9F6] p-3">
                       <h6 className="mb-3 text-sm font-semibold text-[#514638]">
                         GLASS &amp; SAFETY
                       </h6>
@@ -953,7 +935,7 @@ export default function MulledSingleHungPreview({
                         <label className="block text-xs font-medium text-[#555]">
                           Glass Construction
                           <select
-                            value={unit.glassConstruction || 'Not specified'}
+                            value={unit.glassConstruction || 'Double Pane'}
                             onChange={e =>
                               setDesign('glassConstruction', e.target.value)
                             }
@@ -970,7 +952,7 @@ export default function MulledSingleHungPreview({
                         <label className="block text-xs font-medium text-[#555]">
                           Gas Fill
                           <select
-                            value={unit.gasFill || 'Not specified'}
+                            value={unit.gasFill || 'Argon'}
                             onChange={e =>
                               setDesign('gasFill', e.target.value)
                             }
@@ -1188,19 +1170,18 @@ export default function MulledSingleHungPreview({
                 </div>
               )
             })}
+            </div>
           </div>
 
 
 
 
+          {!valid && (
+            <p className="text-sm text-red-600">Enter valid Width and Height values for all windows.</p>
+          )}
         </aside>
       </div>
 
-      {!valid && (
-        <p className="text-sm text-red-600">
-          Enter valid Width and Height values for both windows.
-        </p>
-      )}
 
       <button type="button" disabled={!valid}
         onClick={() => onApply(units.map(unit => ({
@@ -1264,13 +1245,91 @@ export default function MulledSingleHungPreview({
               unit.privacyGlass === 'Yes'
                 ? (unit.privacyGlassPattern || 'Obscure (P516)')
                 : '',
-            glassConstruction: unit.glassConstruction || 'Not specified',
-            gasFill: unit.gasFill || 'Not specified',
+            glassConstruction: unit.glassConstruction || 'Double Pane',
+            gasFill: unit.gasFill || 'Argon',
             lowECoating: unit.lowECoating || 'Not specified',
-          })))}
+          })), alignment)}
         className="w-full rounded-xl bg-[#8E7854] px-5 py-4 font-semibold text-white hover:bg-[#756344] disabled:opacity-40">
         Save &amp; Apply to Quote
       </button>
+      <div className="cronus-live-operation-section">
+          <div className="min-w-0">
+<div className="sticky top-3 rounded-xl border border-[#E5E0D7] bg-[#FAF9F6] p-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h4 className="text-base font-semibold text-[#514638]">
+              Single Hung — LOWER SASH OPEN / TILT
+            </h4>
+            <p className="mt-1 text-xs text-[#888]">
+              {units.length === 1 ? 'Control the opening and tilt of this window.' : units.length === 3 ? 'Select A, B, C, or All 3 Units above to control each window.' : 'Select A, B, or Both Units above to control each window.'}
+            </p>
+          </div>
+          <button type="button"
+            onClick={resetOperations}
+            className="rounded-lg border border-[#D8D4CB] bg-white px-4 py-2 text-sm font-semibold text-[#514638]">
+            Reset
+          </button>
+        </div>
+
+        <div className="grid gap-3">
+          {([
+            ['lower', 'Lower Sash — OPEN'],
+
+            ['lowerTilt', 'Lower Sash — TILT'],
+
+          ] as const).map(([field, title]) => {
+            const selectedUnit = units.find((_, index) =>
+              selected === 'All' ||
+              selected === String.fromCharCode(65 + index)
+            )
+
+            const value = selectedUnit
+              ? (operations[selectedUnit.id] || {
+                  lower: 0,
+                  lowerTilt: 0,
+                })[field]
+              : 0
+
+            return (
+              <div key={field} className="rounded-xl bg-white p-4">
+                <div className="mb-3 flex justify-between gap-3">
+                  <span className="text-sm font-semibold text-[#514638]">
+                    {title}
+                  </span>
+                  <span className="text-sm font-semibold text-[#8E7854]">
+                    {value}%
+                  </span>
+                </div>
+                <input type="range"
+                  min={0}
+                  max={100}
+                  value={value}
+                  onChange={event =>
+                    changeOperation(field, Number(event.target.value))
+                  }
+                  className="w-full accent-[#8E7854]"
+                />
+                <div className="mt-3 flex gap-2">
+                  <button type="button"
+                    onClick={() => changeOperation(field, 0)}
+                    className="rounded-lg border px-3 py-2 text-xs">
+                    Close
+                  </button>
+                  <button type="button"
+                    onClick={() => changeOperation(field, 100)}
+                    className="rounded-lg bg-[#8E7854] px-3 py-2 text-xs text-white">
+                    {field.includes('Tilt') ? 'Tilt' : 'Open'}
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+          </div>
+
+</div>
+
     </div>
   )
 }

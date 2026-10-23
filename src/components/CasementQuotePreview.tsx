@@ -14,6 +14,15 @@ type Settings = {
   grids: string
   gridPattern: string
   configuration: string
+  supplier?: string
+  manufacturer?: string
+  material?: string
+  productLine?: string
+  series?: string
+  model?: string
+  glassConstruction?: string
+  gasFill?: string
+  lowECoating?: string
 }
 
 type Props = {
@@ -33,6 +42,24 @@ const normalizeGrid = (value?: string): Grid =>
   patterns.includes(value as Grid) ? value as Grid : 'None'
 
 export default function CasementQuotePreview({ initial, onApply }: Props) {
+
+  const [productLine, setProductLine] = useState(
+    initial.productLine ||
+    (initial.model === 'CA5440' ? 'EnergyVue 5400' : '')
+  )
+  const [productCode, setProductCode] = useState(
+    initial.model || ''
+  )
+  const [glassConstruction, setGlassConstruction] = useState(
+    initial.glassConstruction || 'Double Pane'
+  )
+  const [gasFill, setGasFill] = useState(
+    initial.gasFill || 'Argon'
+  )
+  const [lowECoating, setLowECoating] = useState(
+    initial.lowECoating || 'Not specified'
+  )
+
   const [view, setView] = useState<View>('Interior')
   const [opening, setOpening] = useState(0)
   const [interior, setInterior] = useState<Color>(
@@ -149,6 +176,141 @@ export default function CasementQuotePreview({ initial, onApply }: Props) {
             Customize Casement
           </h3>
 
+            {/* CRONUS_CASEMENT_PRODUCT_CONFIGURATION_V1 */}
+            <div className="rounded-xl border border-[#E5E0D7] bg-[#FAF9F6] p-3">
+              <h4 className="mb-3 text-sm font-semibold text-[#514638]">
+                PRODUCT CONFIGURATION
+              </h4>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="text-xs font-medium text-[#555]">
+                  Supplier
+                  <input
+                    readOnly
+                    value="ABC Supply"
+                    className="mt-1 w-full rounded-lg border border-[#DDD9D0] bg-white p-2 text-sm"
+                  />
+                </label>
+
+                <label className="text-xs font-medium text-[#555]">
+                  Manufacturer
+                  <input
+                    readOnly
+                    value="PGT"
+                    className="mt-1 w-full rounded-lg border border-[#DDD9D0] bg-white p-2 text-sm"
+                  />
+                </label>
+
+                <label className="text-xs font-medium text-[#555] sm:col-span-2">
+                  PGT Product Line
+                  <select
+                    value={productLine}
+                    onChange={e => {
+                      const line = e.target.value
+                      setProductLine(line)
+                      setProductCode(
+                        line === 'EnergyVue 5400' ? 'CA5440' : ''
+                      )
+                    }}
+                    className="mt-1 w-full rounded-lg border border-[#DDD9D0] bg-white p-2 text-sm"
+                  >
+                    <option value="">
+                      Select PGT product line
+                    </option>
+                    <option value="EnergyVue 5400">
+                      EnergyVue 5400 — Non-Impact
+                    </option>
+                    <option value="WinGuard Vinyl 5500">
+                      WinGuard Vinyl 5500 — Impact
+                    </option>
+                  </select>
+                </label>
+
+                <label className="text-xs font-medium text-[#555]">
+                  Material
+                  <input
+                    readOnly
+                    value="Vinyl"
+                    className="mt-1 w-full rounded-lg border border-[#DDD9D0] bg-white p-2 text-sm"
+                  />
+                </label>
+
+                <label className="text-xs font-medium text-[#555]">
+                  PGT Product Code
+                  <input
+                    value={productCode}
+                    onChange={e => setProductCode(e.target.value)}
+                    placeholder="Verified model code"
+                    className="mt-1 w-full rounded-lg border border-[#DDD9D0] bg-white p-2 text-sm"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[#E5E0D7] bg-[#FAF9F6] p-3">
+              <h4 className="mb-3 text-sm font-semibold text-[#514638]">
+                GLASS &amp; SAFETY
+              </h4>
+
+              <div className="grid gap-3">
+                <label className="text-xs font-medium text-[#555]">
+                  Glass Construction
+                  <select
+                    value={glassConstruction}
+                    onChange={e => setGlassConstruction(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-[#DDD9D0] bg-white p-2 text-sm"
+                  >
+                    <option value="Not specified">
+                      Not specified
+                    </option>
+                    <option value="Single Pane">
+                      Single Pane
+                    </option>
+                    <option value="Double Pane">
+                      Double Pane / Insulating Glass
+                    </option>
+                    <option value="Laminated Insulating">
+                      Laminated Insulating
+                    </option>
+                    <option value="Triple Pane">
+                      Triple Pane — Verify Availability
+                    </option>
+                  </select>
+                </label>
+
+                <label className="text-xs font-medium text-[#555]">
+                  Gas Fill
+                  <select
+                    value={gasFill}
+                    onChange={e => setGasFill(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-[#DDD9D0] bg-white p-2 text-sm"
+                  >
+                    <option value="Not specified">
+                      Not specified
+                    </option>
+                    <option value="Air">Air</option>
+                    <option value="Argon">Argon</option>
+                  </select>
+                </label>
+
+                <label className="text-xs font-medium text-[#555]">
+                  Low-E Coating
+                  <select
+                    value={lowECoating}
+                    onChange={e => setLowECoating(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-[#DDD9D0] bg-white p-2 text-sm"
+                  >
+                    <option value="Not specified">
+                      Not specified
+                    </option>
+                    <option value="No">No</option>
+                    <option value="Yes">Yes</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+
+
           <label className="block text-sm font-medium">
             Configuration
             <select
@@ -207,6 +369,19 @@ export default function CasementQuotePreview({ initial, onApply }: Props) {
               grids: grid === 'None' ? 'No' : 'Yes',
               gridPattern: grid,
               configuration: hinge,
+                supplier: 'ABC Supply',
+                manufacturer: 'PGT',
+                material: 'Vinyl',
+                productLine,
+                series: productLine === 'EnergyVue 5400'
+                  ? '5400'
+                  : productLine === 'WinGuard Vinyl 5500'
+                    ? '5500'
+                    : '',
+                model: productCode,
+                glassConstruction,
+                gasFill,
+                lowECoating,
             })}
             className="w-full rounded-xl bg-[#8E7854] px-4 py-3 font-semibold text-white"
           >
