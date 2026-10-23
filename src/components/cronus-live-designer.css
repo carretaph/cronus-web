@@ -146,3 +146,17 @@
 @media(max-width:750px){
  .cronus-live-designer > .cronus-live-operation-section .grid.gap-3 {grid-template-columns:repeat(2,minmax(0,1fr))!important;}
 }
+
+
+/* CRONUS_TABS_V1 — configuration tabs, scoped to designer sidebar */
+.cronus-config-tabs { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:3px; margin:0 0 12px; padding:3px; background:#f3f0ea; border:1px solid #e5e0d7; border-radius:10px; }
+.cronus-config-tab { min-width:0; padding:9px 2px; font-size:10px; font-weight:700; border-radius:7px; color:#655c50; background:transparent; white-space:nowrap; cursor:pointer; }
+.cronus-config-tab.active { color:#fff; background:#8e7854; box-shadow:0 1px 3px #0002; }
+.cronus-tab-hint { padding:12px; border:1px solid #e5e0d7; border-radius:9px; background:#faf9f6; color:#655c50; font-size:12px; line-height:1.5; }
+.cronus-live-config.cronus-tab-colors .cronus-tab-product h6,
+.cronus-live-config.cronus-tab-options .cronus-tab-product h6,
+.cronus-live-config.cronus-tab-options .cronus-tab-glass h6 { display:none; }
+@media(max-width:600px) { .cronus-config-tabs { grid-template-columns:repeat(3,minmax(0,1fr)); } .cronus-config-tab { font-size:11px; } }
+
+/* CRONUS_PRIVACY_GALLERY_V2: keep the gallery visible in the Glass tab. */
+.cronus-live-config.cronus-tab-glass .cronus-privacy-gallery { display:block!important; }

@@ -1,6 +1,6 @@
 import './cronus-live-designer.css'
 // CRONUS LIVE DESIGNER: LOCAL V1
-import { useState, useId } from 'react'
+import { useState, useId, useEffect, useRef } from 'react'
 
 type Unit = {
   id: string
@@ -484,6 +484,8 @@ export default function MulledCasementPreview({
   initialAlignment = 'Bottom',
   onApply,
 }: Props) {
+  // CRONUS_TABS_V1 — presentation only; product values remain in component state.
+  const [configTab, setConfigTab] = useState<'Dimensions' | 'Product' | 'Colors' | 'Glass' | 'Options'>('Product')
   const [units, setUnits] = useState<Unit[]>(() =>
     products.slice(0, 3).map(p => ({ ...p }))
   )
@@ -496,6 +498,32 @@ export default function MulledCasementPreview({
     )
   }
 
+  const tabConfigRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const root = tabConfigRef.current
+    if (!root) return
+    const products = Array.from(root.querySelectorAll<HTMLElement>('.cronus-tab-product'))
+    const glasses = Array.from(root.querySelectorAll<HTMLElement>('.cronus-tab-glass'))
+    products.forEach(product => { product.style.display = ['Product', 'Colors', 'Options'].includes(configTab) ? '' : 'none' })
+    glasses.forEach(glass => { glass.style.display = ['Glass', 'Options'].includes(configTab) ? '' : 'none' })
+    const classify = (label: HTMLElement, section: 'Product' | 'Glass') => {
+      const text = (label.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase()
+      if (/(interior finish|exterior finish|interior color|exterior color)/.test(text)) return 'Colors'
+      if (/(grid pattern|grids|screen included|screen)/.test(text)) return 'Options'
+      if (section === 'Glass') return 'Glass'
+      return 'Product'
+    }
+    for (const [section, panels] of [['Product', products], ['Glass', glasses]] as const) {
+      for (const panel of panels) {
+      if (!panel) continue
+      panel.querySelectorAll<HTMLElement>('label').forEach(label => {
+        // Only filter outermost labels, never nested labels.
+        if (label.parentElement?.closest('label')) return
+        label.style.display = classify(label, section) === configTab ? '' : 'none'
+      })
+      }
+    }
+  }, [configTab, units])
   const [selection, setSelection] = useState('All')
   const [view, setView] = useState<
     'Interior' | 'Exterior' | 'Both'
@@ -673,7 +701,21 @@ export default function MulledCasementPreview({
       </div>
           </div>
 
-          <aside className="cronus-live-config">
+          <aside ref={tabConfigRef} className={`cronus-live-config cronus-tab-${configTab.toLowerCase()}`}>
+          {/* CRONUS_TABS_V1 */}
+          <nav className="cronus-config-tabs" aria-label="Window configuration tabs">
+            {(['Dimensions', 'Product', 'Colors', 'Glass', 'Options'] as const).map(tab => (
+              <button key={tab} type="button" onClick={() => setConfigTab(tab)}
+                aria-pressed={configTab === tab}
+                className={configTab === tab ? 'cronus-config-tab active' : 'cronus-config-tab'}>
+                {tab}
+              </button>
+            ))}
+          </nav>
+          {configTab === 'Dimensions' && (
+            <p className="cronus-tab-hint">Window dimensions are available in the dimensions panel above. Select each window there to adjust its measurements.</p>
+          )}
+
             <h4 className="mb-3 text-sm font-semibold text-[#514638]">
               WINDOW CONFIGURATION
             </h4>
@@ -754,7 +796,7 @@ export default function MulledCasementPreview({
                         ))}
                       </div>
 
-                      <div className="rounded-xl border border-[#E5E0D7] bg-[#FAF9F6] p-3">
+                      <div className="cronus-tab-product rounded-xl border border-[#E5E0D7] bg-[#FAF9F6] p-3">
                         <h6 className="mb-3 text-sm font-semibold text-[#514638]">
                           PRODUCT CONFIGURATION
                         </h6>
@@ -818,7 +860,7 @@ export default function MulledCasementPreview({
                         </div>
                       </div>
 
-                      <div className="mt-4 rounded-xl border border-[#E5E0D7] bg-[#FAF9F6] p-3">
+                      <div className="cronus-tab-glass mt-4 rounded-xl border border-[#E5E0D7] bg-[#FAF9F6] p-3">
                         <h6 className="mb-3 text-sm font-semibold text-[#514638]">
                           GLASS &amp; SAFETY
                         </h6>
@@ -886,18 +928,45 @@ export default function MulledCasementPreview({
                             </label>
                           ))}
 
-                          {unit.privacyGlass === "Yes" &&
-                            selectField(
-                              "privacyGlassPattern",
-                              "Privacy Glass Pattern",
-                              [
-                                "Obscure (P516)",
-                                "White Interlayer (Frost)",
-                                "Rain",
-                                "Custom"
-                              ],
-                              "Obscure (P516)"
-                            )}
+                          {unit.privacyGlass === "Yes" && (
+                            <div className="cronus-privacy-gallery rounded-xl border border-[#C9B99B] bg-white p-3">
+                              <p className="mb-2 text-xs font-semibold text-[#514638]">Privacy Glass Pattern</p>
+                              <div className="grid grid-cols-2 gap-2">
+                                {([
+                                  ["Obscure (P516)", "obscure"],
+                                  ["White Interlayer (Frost)", "frost"],
+                                  ["Obscure + White Interlayer", "combo"],
+                                  ["Textured Glass (Confirm Pattern)", "texture"],
+                                  ["Custom / Special Order", "custom"],
+                                ] as const).map(([name, kind]) => {
+                                  const active = (unit.privacyGlassPattern || "Obscure (P516)") === name
+                                  return (
+                                    <button key={name} type="button"
+                                      onClick={() => setField("privacyGlassPattern", name)}
+                                      aria-pressed={active}
+                                      className={'rounded-lg border-2 p-2 text-left ' + (active ? 'border-[#8E7854] bg-[#F8F6F1]' : 'border-[#E5E0D7] bg-white')}>
+                                      {(kind === 'obscure' || kind === 'frost') ? (
+                                        <img src={kind === "frost" ? "/window-glass/pgt-white-interlayer-frost.png" : "/window-glass/pgt-obscure-p516.png"} alt="Obscure P516 glass sample"
+                                          className="mb-2 h-[80px] w-full rounded object-cover"
+                                          onError={e => { e.currentTarget.style.display = 'none' }} />
+                                      ) : (
+                                        <svg viewBox="0 0 140 80" className="mb-2 w-full rounded" role="img" aria-label={name + ' sample'}>
+                                          <rect width="140" height="80" fill="#BDD5DA" />
+                                          
+                                          {kind === 'texture' && Array.from({length: 14}, (_, i) => (
+                                            <path key={i} d={`M${i * 11} 0 q-6 20 0 40 t0 40`} fill="none" stroke="#fff" strokeWidth="3" opacity=".75" />
+                                          ))}
+                                          {kind === 'custom' && <text x="70" y="49" textAnchor="middle" fontSize="28" fill="#54676B">?</text>}
+                                        </svg>
+                                      )}
+                                      <span className="text-[11px] font-semibold text-[#514638]">{active ? '✓ ' : ''}{name}</span>
+                                    </button>
+                                  )
+                                })}
+                              </div>
+                              <p className="mt-2 text-[11px] text-[#888]">P516: supplied product photo. Other samples illustrative; verify availability by series.</p>
+                            </div>
+                          )}
                         </div>
 
                         <p className="mt-3 text-[11px] leading-relaxed text-[#8E7854]">
