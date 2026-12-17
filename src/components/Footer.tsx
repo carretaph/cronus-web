@@ -1,4 +1,4 @@
-import logo from '../assets/story-windows-doors-logo.png'
+import logo from '../assets/cronus-logo.png'
 
 function Footer() {
   return (
@@ -8,7 +8,7 @@ function Footer() {
           <div>
             <img
               src={logo}
-              alt="Story Windows & Doors"
+              alt="Cronus Windows & Doors"
               className="h-20 w-auto object-contain"
             />
 
