@@ -73,17 +73,17 @@ function Footer() {
 
             <div className="mt-7 flex flex-col gap-4 text-[15px] font-light text-[#888888]">
               <a
-                href="mailto:Customers@storywindows.com"
+                href="mailto:cronuswindows@gmail.com"
                 className="transition hover:text-[#555555]"
               >
-                Customers@storywindows.com
+                cronuswindows@gmail.com
               </a>
 
               <a
-                href="tel:+14075551234"
+                href="tel:+16893167188"
                 className="transition hover:text-[#555555]"
               >
-                (407) 555-1234
+                (689) 316-7188
               </a>
             </div>
           </div>
