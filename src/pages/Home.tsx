@@ -8,7 +8,7 @@ import TestimonialsSection from '../components/Testimonials'
 import CTASection from '../components/CTASection'
 import Footer from '../components/Footer'
 
-import houseImage from '../assets/modern-house.png'
+import houseImage from '../assets/Contemporary Coastal Home with Expansive Glazing.png'
 
 export default function Home() {
   return (
@@ -60,7 +60,7 @@ export default function Home() {
           <div className="mt-10 w-full overflow-hidden rounded-[24px]">
             <img
               src={houseImage}
-              alt="Luxury modern home featuring expansive windows and doors"
+              alt="Contemporary coastal home featuring expansive windows and doors"
               className="h-[720px] w-full object-cover"
             />
           </div>
