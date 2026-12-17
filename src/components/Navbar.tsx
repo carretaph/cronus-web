@@ -67,22 +67,6 @@ function Navbar() {
           >
             Get an Estimate
           </NavLink>
-
-          <NavLink
-            to="/login"
-            className="
-              mt-3
-              text-[14px]
-              font-medium
-              tracking-wide
-              !text-[#8A8A8A]
-              transition-colors
-              duration-300
-              hover:!text-[#B59A68]
-            "
-          >
-            Sign In
-          </NavLink>
         </div>
       </div>
     </header>
