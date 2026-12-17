@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
-import contactImage from '../assets/contact/contact.png'
+import contactImage from '../assets/contact/Friendly Customer Service in Modern Showroom.png'
 
 export default function Contact() {
   const [form, setForm] = useState({
@@ -69,7 +69,7 @@ export default function Contact() {
           <div>
             <img
               src={contactImage}
-              alt="Story Windows & Doors Customer Service"
+              alt="Cronus Windows & Doors Customer Service"
               className="rounded-3xl shadow-2xl"
             />
           </div>
