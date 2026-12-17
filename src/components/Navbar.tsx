@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import storyLogo from '../assets/story-windows-doors-logo.png'
+import cronusLogo from '../assets/cronus-logo.png'
 
 const navItems = [
   { label: 'Home', to: '/' },
@@ -18,12 +18,12 @@ function Navbar() {
       <div className="mx-auto flex h-32 max-w-[1550px] items-center justify-between px-10 lg:px-16">
         <NavLink
           to="/"
-          aria-label="Story Windows & Doors Home"
+          aria-label="Cronus Windows & Doors Home"
           className="shrink-0"
         >
           <img
-            src={storyLogo}
-            alt="Story Windows & Doors"
+            src={cronusLogo}
+            alt="Cronus Windows & Doors"
             className="h-26 w-auto object-contain"
           />
         </NavLink>
